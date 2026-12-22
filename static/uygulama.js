@@ -255,31 +255,57 @@ function kagitKur() {
   for (const [k, v] of Object.entries({ x: 0, y: 0, width: w, height: h })) $("#zemin").setAttribute(k, v);
   let d = ""; for (let x = 10; x < w; x += 10) d += `M${x} 0V${h}`; for (let y = 10; y < h; y += 10) d += `M0 ${y}H${w}`;
   $("#izgara").replaceChildren(svgEl("path", { d }));
-  olcekHesapla(); ciz();
+  gorus.k = 1; olcekHesapla(); ciz();
 }
 const CETVEL = 24; // px
+/* Görüş: k = yakınlık (1 = kâğıt tam sığar), x/y = ekranın sol üst köşesindeki mm */
+const gorus = { k: 1, x: 0, y: 0 };
 function olcekHesapla() {
-  const w = kagitEn(), h = kagitBoy(), r = kagit.getBoundingClientRect();
-  olcek = Math.max(0.1, Math.min((r.width - CETVEL) / w, (r.height - CETVEL) / h));
-  const m = CETVEL / olcek; kagit.setAttribute("viewBox", `${-m} ${-m} ${w + m} ${h + m}`);
-  cetvelCiz(w, h); olcumSil();
+  const w = kagitEn(), h = kagitBoy(), r = kagit.getBoundingClientRect(); if (!r.width || !r.height) return;
+  olcek = gorus.k * Math.max(0.1, Math.min((r.width - CETVEL - 4) / w, (r.height - CETVEL - 4) / h));
+  const sinir = (v, kag, ek) => {
+    const bos = ek - CETVEL - 4 - kag * olcek;
+    if (bos >= -0.5) return -(CETVEL + 2 + bos / 2) / olcek; // sığıyorsa ortala
+    return Math.max(-(CETVEL + 20) / olcek, Math.min(v, kag - (ek - 20) / olcek));
+  };
+  gorus.x = sinir(gorus.x, w, r.width); gorus.y = sinir(gorus.y, h, r.height);
+  kagit.setAttribute("viewBox", `${gorus.x} ${gorus.y} ${r.width / olcek} ${r.height / olcek}`);
+  $("#nesneler").setAttribute("stroke-width", Math.max(1, KALEM * olcek));
+  $("#yakYuzde").textContent = "%" + Math.round(gorus.k * 100);
+  cetvelCiz(w, h); olcumSil(); tutamakCiz();
 }
+/* (cx, cy): sabit kalacak ekran noktası; verilmezse görünen alanın ortası */
+function yakinlas(kat, cx, cy) {
+  const r = kagit.getBoundingClientRect(); if (cx === undefined) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+  const px = cx - r.left, py = cy - r.top, mx = gorus.x + px / olcek, my = gorus.y + py / olcek, eski = gorus.k;
+  gorus.k = Math.max(0.5, Math.min(12, gorus.k * kat)); if (Math.abs(gorus.k - 1) < 0.02) gorus.k = 1;
+  const yeni = (olcek * gorus.k) / eski; gorus.x = mx - px / yeni; gorus.y = my - py / yeni; olcekHesapla();
+}
+function kaydir(dx, dy) { gorus.x -= dx / olcek; gorus.y -= dy / olcek; olcekHesapla(); }
+function sigdir() { gorus.k = 1; olcekHesapla(); }
 /* Üstte ve solda mm cetveli; sıfır, kâğıdın sol üst köşesi. */
 function cetvelCiz(w, h) {
-  const px = 1 / olcek, adim = olcek >= 3 ? 1 : olcek >= 1.2 ? 5 : 10, etiket = olcek >= 2.6 ? 10 : olcek >= 1.3 ? 20 : 50;
+  const px = 1 / olcek, adim = olcek >= 3 ? 1 : olcek >= 1.2 ? 5 : 10, etiket = olcek >= 28 ? 1 : olcek >= 8 ? 5 : olcek >= 2.6 ? 10 : olcek >= 1.3 ? 20 : 50;
   const kap = $("#cetvel"); kap.replaceChildren(); let d = "";
+  // Kâğıdın kenarı ekrandan çıkınca cetvel ekranın kenarında sabit kalır
+  const m = CETVEL * px, ust = Math.max(0, gorus.y + m), sol = Math.max(0, gorus.x + m), sag = gorus.x + kagit.clientWidth * px, altS = gorus.y + kagit.clientHeight * px;
+  cetvelYer = { ust, sol };
+  const zemin = (x, y, width, height) => kap.append(svgEl("rect", { x, y, width, height }));
+  if (ust > 0) zemin(gorus.x, gorus.y, sag - gorus.x, m); if (sol > 0) zemin(gorus.x, gorus.y, m, altS - gorus.y);
+  const bas = (v, a) => Math.max(0, Math.ceil(v / a - 1e-6) * a), sonX = Math.min(w, sag), sonY = Math.min(h, altS);
   const boy = (v) => (v % 10 === 0 ? 10 : v % 5 === 0 ? 7 : 4) * px;
-  for (let v = 0; v <= w + 0.001; v += adim) d += `M${v} 0V${-boy(v)}`;
-  for (let v = 0; v <= h + 0.001; v += adim) d += `M0 ${v}H${-boy(v)}`;
+  for (let v = bas(sol, adim); v <= sonX + 0.001; v += adim) d += `M${v} ${ust}V${ust - boy(v)}`;
+  for (let v = bas(ust, adim); v <= sonY + 0.001; v += adim) d += `M${sol} ${v}H${sol - boy(v)}`;
   kap.append(svgEl("path", { d }));
   const yaz = (x, y, v, don) => { const t = svgEl("text", { x, y, "font-size": 10 * px, "text-anchor": "middle" }); if (don) t.setAttribute("transform", `rotate(-90 ${x} ${y})`); t.textContent = v; kap.append(t); };
-  for (let v = 0; v <= w - 3 * px; v += etiket) yaz(v, -13 * px, v);
-  for (let v = etiket; v <= h - 3 * px; v += etiket) yaz(-13 * px, v, v, true);
+  for (let v = bas(sol, etiket); v <= sonX - 3 * px; v += etiket) yaz(v, ust - 13 * px, v);
+  for (let v = bas(ust, etiket) || etiket; v <= sonY - 3 * px; v += etiket) yaz(sol - 13 * px, v, v, true);
   kap.append(svgEl("path", { id: "imlecX", class: "imlec" }), svgEl("path", { id: "imlecY", class: "imlec" }));
 }
+let cetvelYer = { ust: 0, sol: 0 };
 function imlecYaz(p) {
-  const m = CETVEL / olcek, ic = p && p[0] >= 0 && p[1] >= 0 && p[0] <= kagitEn() && p[1] <= kagitBoy();
-  $("#imlecX").setAttribute("d", ic ? `M${p[0]} 0V${-m}` : ""); $("#imlecY").setAttribute("d", ic ? `M0 ${p[1]}H${-m}` : "");
+  const m = CETVEL / olcek, { ust, sol } = cetvelYer, ic = p && p[0] >= sol && p[1] >= ust && p[0] <= kagitEn() && p[1] <= kagitBoy();
+  $("#imlecX").setAttribute("d", ic ? `M${p[0]} ${ust}V${ust - m}` : ""); $("#imlecY").setAttribute("d", ic ? `M${sol} ${p[1]}H${sol - m}` : "");
 }
 /* Kâğıt üstündeki ölçü etiketi (ekran öğesi, plotter'a gitmez) */
 function etiketYaz(p, metin) {
@@ -341,7 +367,6 @@ function ciz() {
     const tar = taramaCizgileri(o);
     if (d.tar !== tar) { d.t.replaceChildren(...tar.map(([k, l]) => svgEl("path", { class: "gorunen", stroke: k, d: yolD(l) }))); d.tar = tar; }
     d.ic.setAttribute("transform", `translate(${o.x} ${o.y}) rotate(${o.rot}) scale(${o.sx} ${o.sy})`);
-    d.g.setAttribute("stroke-width", Math.max(1, KALEM * olcek));
     d.g.classList.toggle("tasan", tasiyor(o));
     kap.append(d.g); kalan.delete(o.id);
   }
@@ -472,6 +497,43 @@ function aracSec(a) {
 document.querySelectorAll("[data-arac]").forEach((b) => (b.onclick = () => aracSec(b.dataset.arac)));
 const nokta = (e) => { const m = kagit.getScreenCTM().inverse(); return [e.clientX * m.a + m.e, e.clientY * m.d + m.f]; };
 let is = null;
+/* Kaydırma ve yakınlaştırma: iki parmak, orta tuş, boşluk + sürükleme, tekerlek */
+const parmaklar = new Map(); let bosluk = false, tasima = null, kistirma = null;
+function isIptal() {
+  if (!is) return;
+  if (is.gecmis) { nesneler = gecmis.pop(); if (!nesneler.some((o) => o.id === secili)) secili = null; }
+  is = null; $("#onizleme").replaceChildren(); olcumSil(); ciz();
+}
+const kistir = () => { const [a, b] = [...parmaklar.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, u: Math.max(10, ara(a, b)) }; };
+kagit.addEventListener("wheel", (e) => {
+  e.preventDefault(); const kat = e.deltaMode === 1 ? 16 : 1;
+  if (e.ctrlKey || e.metaKey) yakinlas(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * kat)) * 0.01), e.clientX, e.clientY);
+  else kaydir(-e.deltaX * kat, -e.deltaY * kat);
+}, { passive: false });
+kagit.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") {
+    parmaklar.set(e.pointerId, [e.clientX, e.clientY]);
+    if (parmaklar.size === 2) { isIptal(); kistirma = kistir(); }
+    if (parmaklar.size >= 2) { kagit.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); return; }
+  }
+  if (e.button === 1 || (bosluk && !e.button)) { e.preventDefault(); e.stopImmediatePropagation(); isIptal(); tasima = { id: e.pointerId, x: e.clientX, y: e.clientY }; kagit.setPointerCapture(e.pointerId); kagit.classList.add("tutuyor"); }
+});
+kagit.addEventListener("pointermove", (e) => {
+  if (parmaklar.has(e.pointerId)) parmaklar.set(e.pointerId, [e.clientX, e.clientY]);
+  if (kistirma) {
+    e.stopImmediatePropagation(); if (parmaklar.size !== 2) return;
+    const y = kistir(); kaydir(y.x - kistirma.x, y.y - kistirma.y); yakinlas(y.u / kistirma.u, y.x, y.y); kistirma = y;
+  } else if (tasima && tasima.id === e.pointerId) { e.stopImmediatePropagation(); kaydir(e.clientX - tasima.x, e.clientY - tasima.y); tasima.x = e.clientX; tasima.y = e.clientY; }
+});
+for (const t of ["pointerup", "pointercancel"]) kagit.addEventListener(t, (e) => {
+  parmaklar.delete(e.pointerId);
+  // Parmakların ikisi de kalkana kadar çizime dönülmez
+  if (kistirma) { e.stopImmediatePropagation(); if (!parmaklar.size) kistirma = null; else if (parmaklar.size === 2) kistirma = kistir(); }
+  if (tasima && tasima.id === e.pointerId) { e.stopImmediatePropagation(); tasima = null; kagit.classList.remove("tutuyor"); }
+});
+addEventListener("keyup", (e) => { if (e.key === " ") { bosluk = false; kagit.classList.remove("tasinir"); } });
+addEventListener("blur", () => { bosluk = false; kagit.classList.remove("tasinir"); });
+$("#yakin").onclick = () => yakinlas(1.4); $("#uzak").onclick = () => yakinlas(1 / 1.4); $("#sigdir").onclick = sigdir;
 function ekle(o) { kaydetGecmis(); nesneler.push(o); secili = o.id; }
 function onizle(l) { const p = svgEl("path", { d: yolD(l), stroke: kalemRengi, "stroke-width": Math.max(1, KALEM * olcek) }); $("#onizleme").replaceChildren(p); }
 function silgi(p) {
@@ -556,7 +618,7 @@ function birak(e) {
   if (e.type === "pointercancel") return ciz();
   if (b.tip === "kalem") {
     let l = b.l; if (l.length < 2) l = [l[0], [l[0][0] + 0.05, l[0][1]]];
-    kaydetGecmis(); nesneler.push(nesneYap("serbest", [sadelestir(yumusat(sadelestir(l, 0.25)), 0.03)])); ciz();
+    kaydetGecmis(); nesneler.push(nesneYap("serbest", [sadelestir(yumusat(sadelestir(l, Math.min(0.25, 1 / olcek))), 0.03)])); ciz();
   } else if (b.tip === "sekil") {
     let { a, b: c } = b;
     if (Math.hypot(c[0] - a[0], c[1] - a[1]) * olcek < 4) { a = [a[0] - 15, a[1] - 15]; c = [a[0] + 30, a[1] + 30]; if (b.tur === "cizgi" || b.tur === "ok") a[1] = c[1] = a[1] + 15; }
@@ -579,6 +641,10 @@ document.addEventListener("keydown", (e) => {
   else if (c && k === "d") { e.preventDefault(); cogalt(); }
   else if (k === "delete" || k === "backspace") { e.preventDefault(); sil(); }
   else if (k === "escape") aracSec("sec");
+  else if (k === " " && !e.target.matches("button,summary")) { e.preventDefault(); bosluk = true; kagit.classList.add("tasinir"); }
+  else if (!c && (k === "+" || k === "=")) yakinlas(1.4);
+  else if (!c && k === "-") yakinlas(1 / 1.4);
+  else if (!c && k === "0") sigdir();
   else if (k.startsWith("arrow") && seciliNesne()) {
     e.preventDefault(); const m = e.shiftKey ? 5 : 0.5, o = seciliNesne(); kaydetGecmis();
     if (k === "arrowleft") o.x -= m; if (k === "arrowright") o.x += m; if (k === "arrowup") o.y -= m; if (k === "arrowdown") o.y += m; ciz();
@@ -699,7 +765,7 @@ $("#prSil").onclick = dene(async () => { if (await onayla(`"${ayar.profil}" kâ�
   try {
     [ayar, fontlar] = await Promise.all([apiJson("/api/ayarlar"), apiJson("/static/fontlar.json")]);
     for (const [k, f] of Object.entries(fontlar)) $("#ozFont").append(new Option(f.ad, k));
-    ayarGoster(); kagitKur(); new ResizeObserver(() => { olcekHesapla(); ciz(); }).observe(kagit);
+    ayarGoster(); kagitKur(); new ResizeObserver(() => { olcekHesapla(); }).observe(kagit);
     await durumBak();
     (function dongu() { setTimeout(async () => { if (!document.hidden) await durumBak(); dongu(); }, 3000); })();
   } catch (e) { bildir(e.message, true); }

@@ -23,7 +23,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:76px 1fr 310px}
 #araclar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 #araclar .aktif{background:var(--mavi);color:#fff}
 #masa{position:relative;min-width:0;min-height:0;padding:20px 20px 48px}
-#kagit{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;overflow:visible}
+#kagit{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
 #kagit.ciz{cursor:crosshair}
 #zemin{fill:#fff;stroke:#aab4cb;stroke-width:1;vector-effect:non-scaling-stroke}
 #izgara path{stroke:#e9edf6;fill:none;vector-effect:non-scaling-stroke;stroke-width:1}
@@ -89,7 +89,7 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
  header{flex-wrap:wrap;gap:6px}.ust-dugme{margin:0;flex-wrap:wrap}
  main{display:block}
  #araclar{flex-direction:row;border:0;border-bottom:1px solid var(--cizgi)}#araclar button{min-width:54px}
- #masa{height:min(100vw,70vh);padding:12px 12px 64px}
+ #masa{height:min(100vw,70vh);padding:12px 12px 100px}
  #alt{flex-wrap:wrap;gap:2px 12px}
  aside{border:0;overflow:visible}
 }
@@ -108,3 +108,7 @@ h3{font-size:13px;margin:14px 0 6px}
 #tutamaklar .uc{cursor:move}
 #etiket{position:absolute;z-index:3;pointer-events:none;background:var(--murekkep);color:#fff;font-size:13px;padding:4px 9px;border-radius:5px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .uc3{grid-template-columns:repeat(3,1fr)}
+#cetvel{pointer-events:none}#cetvel rect{fill:var(--masa)}
+#kagit.tasinir,#kagit.tasinir *{cursor:grab!important}#kagit.tutuyor,#kagit.tutuyor *{cursor:grabbing!important}
+#yakinlik{display:flex;align-items:center;gap:4px}#yakinlik button{padding:3px 9px;color:var(--murekkep)}#yakYuzde{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:1200px) and (min-width:901px){#kagitBilgi{display:none}}
