@@ -29,6 +29,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:76px 1fr 310px}
 #izgara path{stroke:#e9edf6;fill:none;vector-effect:non-scaling-stroke;stroke-width:1}
 .nesne path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .nesne.tasan .gorunen{stroke:var(--kirmizi)!important}
+.nesne.yapi .gorunen{stroke:#c026a8!important;stroke-width:1px!important;stroke-dasharray:9 4 2 4}
+#yakalama{pointer-events:none}#yakalama path{fill:none;stroke:#c026a8;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}#yakalama circle{fill:none;stroke:#c026a8;stroke-width:1.6;vector-effect:non-scaling-stroke}
+#alt input{width:auto;margin:0}
 .nesne .dokun{stroke:transparent;pointer-events:stroke}
 .secilebilir .nesne{cursor:move}
 .secilebilir .nesne .alan{fill:transparent;stroke:none;pointer-events:all}

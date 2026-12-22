@@ -57,11 +57,12 @@
     </div>
     <div id="olcCubuk" class="cubuk" hidden><span class="ipucu">İki nokta arasında sürükle ya da ölçmek istediğin çizgiye tıkla</span></div>
     <svg id="kagit" xmlns="http://www.w3.org/2000/svg" aria-label="Kâğıt">
-      <rect id="zemin"/><g id="izgara"></g><g id="nesneler"></g><g id="onizleme"></g><g id="cetvel"></g><g id="olcum"></g><g id="kesAlan"></g><g id="tutamaklar"></g>
+      <rect id="zemin"/><g id="izgara"></g><g id="nesneler"></g><g id="onizleme"></g><g id="yakalama"></g><g id="cetvel"></g><g id="olcum"></g><g id="kesAlan"></g><g id="tutamaklar"></g>
     </svg>
     <div id="etiket" hidden></div>
     <div id="alt">
       <label>Kâğıt <select id="profil"></select></label><span id="kagitBilgi"></span>
+      <label title="Çizerken ve taşırken kenarlara, köşelere, ortalara ve yapı çizgilerine tutunur. Alt/Option basılıyken geçici olarak kapanır."><input type="checkbox" id="yakala" checked> Yakala</label>
       <span id="yakinlik"><button id="uzak" title="Uzaklaştır (-)" aria-label="Uzaklaştır">−</button><span id="yakYuzde">%100</span><button id="yakin" title="Yakınlaştır (+)" aria-label="Yakınlaştır">+</button><button id="sigdir" title="Kâğıdı sığdır (0)">Sığdır</button></span>
     </div>
   </section>
@@ -125,10 +126,6 @@
         <label>Boy <span class="birim"><input id="ozBoyu" type="number" min="0.1" step="1"> mm</span></label>
       </div>
       <label class="tik"><input type="checkbox" id="ozOran" checked> Oranı koru</label></div>
-      <div class="satir">
-        <label>Soldan <span class="birim"><input id="ozX" type="number" step="1"> mm</span></label>
-        <label>Üstten <span class="birim"><input id="ozY" type="number" step="1"> mm</span></label>
-      </div>
       <label id="rotAlan">Döndür <span class="birim"><input id="ozRot" type="number" step="5"> °</span></label>
       <p class="not" id="ozUzun"></p>
       <label>Çizgi kalınlığı <span class="birim"><input id="ozKalin" type="number" min="0.1" max="20" step="0.1"> mm</span></label>
@@ -150,6 +147,16 @@
       </div>
     </section>
 
+    <section id="yerBolum" hidden>
+      <h2>Kâğıt kenarına uzaklık</h2>
+      <div class="satir">
+        <label>Soldan <span class="birim"><input data-yer="sol" type="number" step="1"> mm</span></label>
+        <label>Sağdan <span class="birim"><input data-yer="sag" type="number" step="1"> mm</span></label>
+        <label>Üstten <span class="birim"><input data-yer="ust" type="number" step="1"> mm</span></label>
+        <label>Alttan <span class="birim"><input data-yer="alt" type="number" step="1"> mm</span></label>
+      </div>
+      <label class="tik"><input type="checkbox" id="yapiVar"> Yapı çizgisi (plotter çizmez)</label>
+    </section>
     <section id="desenBolum" hidden>
       <h2>Kâğıda döşe</h2>
       <div class="satir">
@@ -161,6 +168,16 @@
       <p class="not" id="dsNot"></p>
       <button id="desen">Kâğıdı desenle doldur</button>
     </section>
+
+    <details id="yapiBolum">
+      <summary>Yapı çizgileri</summary>
+      <p class="not">Yardımcı çizgidir, plotter çizmez. Şekiller buna tutunur. Cetvelden kâğıda sürükleyerek de ekleyebilirsin.</p>
+      <div class="satir">
+        <label>Nereden <select id="ypYer"><option value="sol">Sol kenardan</option><option value="sag">Sağ kenardan</option><option value="ust">Üst kenardan</option><option value="alt">Alt kenardan</option><option value="secili">Seçili çizgiden</option></select></label>
+        <label>Uzaklık <span class="birim"><input id="ypMm" type="number" step="1" value="10"> mm</span></label>
+      </div>
+      <div class="dugmeler"><button id="ypEkle">Ekle</button><button id="ypSil" class="tehlike">Hepsini sil</button></div>
+    </details>
 
     <section id="plotter">
       <h2>Plotter <span id="durum" class="durum">bakılıyor</span></h2>
@@ -207,7 +224,7 @@
             <label class="yanyana">Z ofseti <input id="zOfset" type="number" min="0" max="2" step="0.05"> mm</label></li>
           <li><button data-is="kaldir">Kalemi kaldır</button></li>
         </ol>
-        <button data-is="kagit" title="Kalemi bulunduğu yerden 150 mm kaldırır">Kâğıdı alacağım</button>
+        <button data-is="kagit" title="Kalemi bulunduğu yerden 50 mm kaldırır">Kâğıdı alacağım</button>
       </fieldset>
       <div id="kalemler" hidden>
         <p class="not">Sırayla çiz. Kalem değişince 2–5. adımları tekrarla, kâğıdı oynatma.</p>

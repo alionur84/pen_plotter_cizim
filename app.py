@@ -38,7 +38,7 @@ TABLA = 235
 
 # Kalemin son gonderilen [x, y] yeri. X/Y sifirlanmadan ya da cizimden sonra bilinmez (None).
 konum = None
-KAGIT_KALK = 150  # mm; "Kagidi alacagim" kalemi bu kadar kaldirir
+KAGIT_KALK = 50  # mm; "Kagidi alacagim" kalemi bu kadar kaldirir
 yukselme = 0  # o dugmeyle cikilan ve henuz inilmeyen mm; ust uste basilip Z sonuna dayanmasin
 kilit = threading.Lock()
 
