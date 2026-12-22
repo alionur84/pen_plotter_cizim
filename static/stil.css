@@ -114,3 +114,7 @@ h3{font-size:13px;margin:14px 0 6px}
 @media(max-width:1200px) and (min-width:901px){#kagitBilgi{display:none}}
 #palet button{color:#fff;font-size:10px;font-weight:700;line-height:1;text-shadow:0 0 2px #000}
 #kalemAyar{margin-top:12px}#kalemAyar .metin{font-size:13px;padding:2px 0;margin-right:12px}button.metin.tehlike{color:var(--kirmizi)}
+.cubuk{flex-wrap:wrap;justify-content:center;max-width:100%}.grup{display:flex;align-items:center;gap:5px}.grup+.grup{margin-left:8px;padding-left:12px;border-left:1px solid var(--cizgi)}
+#kesAlan{pointer-events:none}#kesAlan path{fill:rgba(31,79,209,.08);stroke:var(--mavi);stroke-width:1.4;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+@media(max-width:900px){.grup+.grup{margin:0;padding:0;border:0}}
+@media(max-width:900px){#masa{height:auto}#kagit{flex:none;height:min(105vw,62vh)}}

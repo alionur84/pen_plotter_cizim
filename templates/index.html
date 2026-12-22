@@ -26,6 +26,7 @@
     <button data-arac="yazi"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Yazı</button>
     <button data-arac="kalem"><svg viewBox="0 0 24 24"><path d="M3 17c4-12 7 6 11-4 2-5 5-5 7-3"/></svg>Kalem</button>
     <button data-arac="silgi"><svg viewBox="0 0 24 24"><path d="M9 20l-5-5L15 4l6 6-10 10zM9 10l6 6M9 20h12"/></svg>Silgi</button>
+    <button data-arac="kes"><svg viewBox="0 0 24 24"><path d="M8.5 8L20 19M8.5 16L20 5M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>Kes</button>
     <button data-arac="olc"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Ölç</button>
     <button data-arac="cizgi"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg>Çizgi</button>
     <button data-arac="ok"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M11 4h9v9"/></svg>Ok</button>
@@ -45,9 +46,15 @@
       <input id="kenarSayi" type="number" min="3" max="24" step="1" aria-label="Başka bir köşe sayısı">
       <span class="ipucu">Merkeze bas, dışarı doğru sürükle</span>
     </div>
+    <div id="kesCubuk" class="cubuk" hidden>
+      <span class="grup"><button data-kessekil="kutu">Dikdörtgen</button><button data-kessekil="serbest">Serbest</button></span>
+      <span class="grup"><span>Sınırdaki çizgiyi</span><button data-kestam="1">Kes</button><button data-kestam="0">Bütün bırak</button></span>
+      <span class="grup"><button data-kesis="ayir" title="Alanın içini ayrı bir parça yapar" disabled>Ayır</button><button data-kesis="kirp" title="Alanın içi kalır, aynı nesnenin dışarıda kalanı silinir" disabled>Kırp</button><button data-kesis="sil" title="Alanın içini siler" disabled>İçini sil</button></span>
+      <span class="ipucu" id="kesIpucu">Önce kâğıtta alanı çiz</span>
+    </div>
     <div id="olcCubuk" class="cubuk" hidden><span class="ipucu">İki nokta arasında sürükle ya da ölçmek istediğin çizgiye tıkla</span></div>
     <svg id="kagit" xmlns="http://www.w3.org/2000/svg" aria-label="Kâğıt">
-      <rect id="zemin"/><g id="izgara"></g><g id="nesneler"></g><g id="onizleme"></g><g id="cetvel"></g><g id="olcum"></g><g id="tutamaklar"></g>
+      <rect id="zemin"/><g id="izgara"></g><g id="nesneler"></g><g id="onizleme"></g><g id="cetvel"></g><g id="olcum"></g><g id="kesAlan"></g><g id="tutamaklar"></g>
     </svg>
     <div id="etiket" hidden></div>
     <div id="alt">
@@ -68,6 +75,10 @@
         <button id="klEkle" class="metin">Bu renkten bir kalem daha ekle</button>
         <button id="klSil" class="metin tehlike" hidden>Bu kalemi sil</button>
       </div>
+    </section>
+    <section id="cokluBolum" hidden>
+      <h2 id="cokluSayi"></h2>
+      <div class="dugmeler"><button id="birlestir">Birleştir</button><button id="cokluSil" class="tehlike">Sil</button></div>
     </section>
     <section id="ozellik" hidden>
       <h2 id="ozBaslik">Seçili</h2>
