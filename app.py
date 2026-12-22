@@ -27,6 +27,9 @@ AYARLAR = {
     "hiz_ciz": (1200, 60, 6000), "hiz_gez": (3000, 60, 9000), "hiz_z": (900, 60, 1200),
 }
 
+KALEMLER = [("#1b1b1f", "Siyah"), ("#1f4fd1", "Mavi"), ("#4aa3e0", "Açık mavi"), ("#d3302c", "Kırmızı"),
+            ("#e8792b", "Turuncu"), ("#dfb312", "Sarı"), ("#2f9a4b", "Yeşil"), ("#7b3fb5", "Mor"),
+            ("#dd5a9c", "Pembe"), ("#7a4b2a", "Kahverengi")]
 KOSELER = ("x0", "y0", "x1", "y1")
 ILK_PROFIL = {"x0": 39, "y0": 26.8, "x1": 199, "y1": 206.8}
 
@@ -84,6 +87,7 @@ def ayarlar():
         ilk = {k: d.get(k, ILK_PROFIL[k]) for k in KOSELER}
         ad = f"{ilk['x1'] - ilk['x0']:g} × {ilk['y1'] - ilk['y0']:g} mm"
         a["profiller"] = {ad: ilk}
+    a["kalemler"] = d.get("kalemler") or [{"id": r, "ad": ad, "renk": r, "uc": 0.4} for r, ad in KALEMLER]
     a["profil"] = d.get("profil")
     if a["profil"] not in a["profiller"]:
         a["profil"] = next(iter(a["profiller"]))
@@ -102,7 +106,7 @@ def aralik(ad, v, az, cok):
     except (TypeError, ValueError):
         raise Hata("Ayarlarda sayı olmayan bir değer var.")
     if not az <= v <= cok:
-        raise Hata(f"{ad} {az:g} ile {cok:g} arasında olmalı.")
+        raise Hata(f"{ad} {az:g} ile {cok:g} arasında olmalı.".replace(".", ",", str(az).count(".") if az % 1 else 0))
     return v
 
 
@@ -170,6 +174,27 @@ def ayar_kaydet():
         if k not in AYARLAR:
             continue
         a[k] = aralik(ADLAR[k], v, *AYARLAR[k][1:])
+    return ayar_yaz(a)
+
+
+@app.post("/api/kalemler")
+def kalem_kaydet():
+    liste, kimlikler, adlar = [], set(), set()
+    for k in govde().get("kalemler") or []:
+        kimlik, renk, ad = str(k.get("id")), str(k.get("renk")), str(k.get("ad") or "").strip()[:30]
+        if not re.fullmatch(r"#[0-9a-f]{6}(-\d{1,3})?", kimlik) or renk != kimlik[:7] or kimlik in kimlikler:
+            raise Hata("Geçersiz kalem.")
+        if not ad:
+            raise Hata("Kaleme bir ad ver.")
+        if ad.casefold() in adlar:
+            raise Hata(f"“{ad}” adında başka bir kalem var.")
+        kimlikler.add(kimlik)
+        adlar.add(ad.casefold())
+        liste.append({"id": kimlik, "ad": ad, "renk": renk, "uc": aralik("Uç kalınlığı", k.get("uc"), 0.1, 5)})
+    if not {r for r, _ in KALEMLER} <= kimlikler:
+        raise Hata("Hazır kalemler silinemez.")
+    a = ayarlar()
+    a["kalemler"] = liste
     return ayar_yaz(a)
 
 

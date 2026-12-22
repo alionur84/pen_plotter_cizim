@@ -112,3 +112,5 @@ h3{font-size:13px;margin:14px 0 6px}
 #kagit.tasinir,#kagit.tasinir *{cursor:grab!important}#kagit.tutuyor,#kagit.tutuyor *{cursor:grabbing!important}
 #yakinlik{display:flex;align-items:center;gap:4px}#yakinlik button{padding:3px 9px;color:var(--murekkep)}#yakYuzde{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
 @media(max-width:1200px) and (min-width:901px){#kagitBilgi{display:none}}
+#palet button{color:#fff;font-size:10px;font-weight:700;line-height:1;text-shadow:0 0 2px #000}
+#kalemAyar{margin-top:12px}#kalemAyar .metin{font-size:13px;padding:2px 0;margin-right:12px}button.metin.tehlike{color:var(--kirmizi)}

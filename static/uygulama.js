@@ -1,10 +1,8 @@
 "use strict";
 const $ = (s) => document.querySelector(s);
-const KALEM = 0.4; // mm, ekrandaki çizgi kalınlığı
 let ayar = null, fontlar = {}, nesneler = [], secili = null, arac = "sec";
 let gecmis = [], gelecek = [], kayitId = null, degisti = false, plotterDurum = "bilinmiyor", olcek = 1;
 let sayac = 1;
-const RENKLER = { "#1b1b1f": "Siyah", "#1f4fd1": "Mavi", "#4aa3e0": "Açık mavi", "#d3302c": "Kırmızı", "#e8792b": "Turuncu", "#dfb312": "Sarı", "#2f9a4b": "Yeşil", "#7b3fb5": "Mor", "#dd5a9c": "Pembe", "#7a4b2a": "Kahverengi" };
 let kalemRengi = "#1b1b1f", cizilecek = null;
 const cizilen = new Set(); // plotter'a gönderilen renkler (bu çizim için)
 
@@ -53,7 +51,7 @@ function kutu(cizgiler) {
 /* Nesnenin çizgileri kendi merkezine göredir; konum, ölçek ve açı ayrıca tutulur. */
 function nesneYap(tur, cizgiler, p = {}) {
   const k = kutu(cizgiler), mx = k.x + k.en / 2, my = k.y + k.boy / 2;
-  return { id: sayac++, tur, p, renk: kalemRengi, renkler: null, tarama: null, x: mx, y: my, sx: 1, sy: 1, rot: 0, en: k.en, boy: k.boy,
+  return { id: sayac++, tur, p, renk: kalemRengi, renkler: null, tarama: null, kalin: null, x: mx, y: my, sx: 1, sy: 1, rot: 0, en: k.en, boy: k.boy,
     cizgiler: cizgiler.map((l) => l.map(([x, y]) => [x - mx, y - my])) };
 }
 function donustur(o, [x, y]) {
@@ -66,7 +64,7 @@ function tersi(o, [x, y]) {
 }
 const dunya = (o) => o.cizgiler.map((l) => l.map((p) => donustur(o, p)));
 function tasiyor(o) {
-  const k = kutu(dunya(o)), t = 0.01;
+  const k = kutu(kalinCizgiler(o) || dunya(o)), t = 0.01;
   return k.x < -t || k.y < -t || k.x + k.en > kagitEn() + t || k.y + k.boy > kagitBoy() + t;
 }
 function sadelestir(p, h) {
@@ -96,6 +94,51 @@ function uzaklik([px, py], [ax, ay], [bx, by]) {
   return Math.hypot(px - ax - t * dx, py - ay - t * dy);
 }
 const cizgiUzaklik = (p, l) => { let e = Infinity; for (let i = 1; i < l.length; i++) e = Math.min(e, uzaklik(p, l[i - 1], l[i])); return e; };
+
+/* ---------- kalemler ---------- */
+/* Nesnenin renk alanı kalemin kimliğidir. Hazır kalemlerde bu renk kodudur; tanımsız kimlik (SVG rengi) kendi rengiyle çizilir. */
+let kalemSurum = 0;
+const kalemBul = (id) => ayar.kalemler.find((k) => k.id === id) || { id, ad: String(id).toUpperCase(), renk: /^#[0-9a-f]{6}/i.test(id) ? id.slice(0, 7) : "#1b1b1f", uc: 0.4, yok: true };
+const kalemStil = (id) => { const k = kalemBul(id); return `stroke:${k.renk};stroke-width:max(1px,calc(var(--olcek)*${k.uc}px))`; };
+/* Bir çizgiyi d mm yana kaydırır. Sonuç hep kalın çizginin içinde kalır. */
+function kaydirCizgi(l, d) {
+  if (Math.abs(d) < 1e-6) return l;
+  const p = l.filter((q, i) => !i || ara(q, l[i - 1]) > 1e-4), kap = p.length > 3 && ara(p[0], p[p.length - 1]) < 0.05; if (kap) p.pop();
+  if (p.length < 2) return l;
+  const n = p.length, s = kap ? n : n - 1, nor = [], uz = [];
+  for (let i = 0; i < s; i++) { const a = p[i], b = p[(i + 1) % n], u = ara(a, b); uz.push(u); nor.push([(b[1] - a[1]) / u, (a[0] - b[0]) / u]); }
+  const c = [];
+  for (let i = 0; i < n; i++) {
+    const q = p[i], v = kap ? nor[(i - 1 + n) % n] : nor[i - 1], w = nor[i], ek = (r) => c.push([q[0] + r[0] * d, q[1] + r[1] * d]);
+    if (!v || !w) { ek(v || w); continue; }
+    const kos = v[0] * w[0] + v[1] * w[1], don = v[0] * w[1] - v[1] * w[0], gon = Math.sqrt(2 / Math.max(1e-9, 1 + kos)); // gönye uzunluğu
+    const ic = don * d < 0, pay = Math.abs(d) * Math.tan(Math.acos(Math.max(-1, Math.min(1, kos))) / 2);
+    if (ic ? pay < Math.min(uz[(i - 1 + s) % s], uz[i % s]) : gon <= 1.5) { const k = 1 / Math.max(1e-9, 1 + kos); ek([(v[0] + w[0]) * k, (v[1] + w[1]) * k]); }
+    else if (ic) { ek(v); ek(w); }
+    else { // sivri dış köşe: yay
+      const a = Math.atan2(v[1], v[0]), f = Math.atan2(don, kos), m = Math.max(2, Math.ceil(Math.abs(f) / 0.35));
+      for (let j = 0; j <= m; j++) ek([Math.cos(a + (f * j) / m), Math.sin(a + (f * j) / m)]);
+    }
+  }
+  if (kap) c.push(c[0]);
+  return c;
+}
+const gecisSayisi = (kalin, uc) => (kalin > uc + 0.02 ? Math.ceil((kalin - uc) / (uc * 0.85) - 1e-6) + 1 : 1);
+/* Yan yana geçişler tek yol olarak bağlanır; kalem aralarda kalkmaz. */
+function kalinlastir(l, kalin, uc) {
+  const n = gecisSayisi(kalin, uc); if (n < 2) return l;
+  const kap = l.length > 3 && ara(l[0], l[l.length - 1]) < 0.05, yol = [];
+  for (let i = 0; i < n; i++) { const g = kaydirCizgi(l, (kalin - uc) * (i / (n - 1) - 0.5)); yol.push(...(!kap && i % 2 ? [...g].reverse() : g)); }
+  return yol;
+}
+const kalinBellek = new WeakMap();
+function kalinCizgiler(o) { // o.kalin varsa çizgi başına gerçek kalem yolu, yoksa null
+  if (!o.kalin) return null;
+  const anahtar = [o.x, o.y, o.sx, o.sy, o.rot, o.kalin, kalemSurum, o.renkler ? "" : o.renk].join(), b = kalinBellek.get(o.cizgiler);
+  if (b && b.anahtar === anahtar && b.renkler === o.renkler) return b.sonuc;
+  const sonuc = dunya(o).map((l, i) => kalinlastir(l, o.kalin, kalemBul(cizgiRengi(o, i)).uc));
+  kalinBellek.set(o.cizgiler, { anahtar, renkler: o.renkler, sonuc }); return sonuc;
+}
 
 /* ---------- renk ve tarama ---------- */
 /* renkler: SVG'den gelen, çizgi başına renk. Yoksa bütün nesne o.renk ile çizilir. */
@@ -134,20 +177,21 @@ function taramaCizgileri(o) { // [[renk, çizgiler], ...]
 /* Kâğıttaki her şey, kalem rengine göre: Map(renk -> çizgiler) */
 function renkGruplari() {
   const g = new Map(), koy = (r, l) => { if (!g.has(r)) g.set(r, []); g.get(r).push(...l); };
-  for (const o of nesneler) { dunya(o).forEach((l, i) => koy(cizgiRengi(o, i), [l])); for (const [r, l] of taramaCizgileri(o)) koy(r, l); }
+  for (const o of nesneler) { (kalinCizgiler(o) || dunya(o)).forEach((l, i) => koy(cizgiRengi(o, i), [l])); for (const [r, l] of taramaCizgileri(o)) koy(r, l); }
   return g;
 }
 const kullanilanRenkler = () => { const s = new Set(); for (const o of nesneler) if (o.cizgiler.length) for (const r of o.renkler || [o.renk]) s.add(r); return [...s]; };
 /* SVG renklerini en yakın kaleme eşler; iki ayrı renk aynı kaleme düşerse ikincisi kendi rengiyle kalır. */
 function kalemeCevir(renkler) {
+  const adaylar = ayar.kalemler.filter((k, i, l) => l.findIndex((x) => x.renk === k.renk) === i);
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), es = new Map();
   for (const r of new Set(renkler)) {
     const a = rgb(r), uzak = (k) => { const b = rgb(k); return 2 * (a[0] - b[0]) ** 2 + 4 * (a[1] - b[1]) ** 2 + 3 * (a[2] - b[2]) ** 2; };
-    const k = Object.keys(RENKLER).sort((x, y) => uzak(x) - uzak(y))[0]; es.set(r, [...es.values()].includes(k) ? r : k);
+    const k = [...adaylar].sort((x, y) => uzak(x.renk) - uzak(y.renk))[0].id; es.set(r, [...es.values()].includes(k) ? r : k);
   }
   return renkler.map((r) => es.get(r));
 }
-const renkAdi = (r) => RENKLER[r] || r.toUpperCase();
+const renkAdi = (r) => kalemBul(r).ad;
 
 /* Birim şekiller -0.5..0.5 aralığına oturur, sonra sürüklenen kutuya yayılır. */
 function birim(l) { const k = kutu(l); return l.map((c) => c.map(([x, y]) => [(x - k.x) / k.en - 0.5, (y - k.y) / k.boy - 0.5])); }
@@ -270,7 +314,7 @@ function olcekHesapla() {
   };
   gorus.x = sinir(gorus.x, w, r.width); gorus.y = sinir(gorus.y, h, r.height);
   kagit.setAttribute("viewBox", `${gorus.x} ${gorus.y} ${r.width / olcek} ${r.height / olcek}`);
-  $("#nesneler").setAttribute("stroke-width", Math.max(1, KALEM * olcek));
+  kagit.style.setProperty("--olcek", olcek);
   $("#yakYuzde").textContent = "%" + Math.round(gorus.k * 100);
   cetvelCiz(w, h); olcumSil(); tutamakCiz();
 }
@@ -355,17 +399,21 @@ function ciz() {
       ic.append(svgEl("rect", { class: "alan" }), svgEl("path", { class: "dokun", "stroke-width": 14 }), c); g.append(t, ic);
       d = { g, ic, c, t }; dugumler.set(o.id, d);
     }
-    if (d.cizgiler !== o.cizgiler || d.renkler !== o.renkler || d.renk !== o.renk) {
+    if (d.cizgiler !== o.cizgiler || d.renkler !== o.renkler || d.renk !== o.renk || d.surum !== kalemSurum) {
       const [r, a] = d.ic.children, grup = new Map();
       a.setAttribute("d", yolD(o.cizgiler));
       o.cizgiler.forEach((l, i) => { const k = cizgiRengi(o, i); if (!grup.has(k)) grup.set(k, []); grup.get(k).push(l); });
-      d.c.replaceChildren(...[...grup].map(([k, l]) => svgEl("path", { class: "gorunen", stroke: k, d: yolD(l) })));
+      d.c.replaceChildren(...[...grup].map(([k, l]) => svgEl("path", { class: "gorunen", style: kalemStil(k), d: yolD(l) })));
       d.renkler = o.renkler; d.renk = o.renk;
       for (const [k, v] of Object.entries({ x: -o.en / 2, y: -o.boy / 2, width: o.en, height: o.boy })) r.setAttribute(k, v);
       d.cizgiler = o.cizgiler;
     }
-    const tar = taramaCizgileri(o);
-    if (d.tar !== tar) { d.t.replaceChildren(...tar.map(([k, l]) => svgEl("path", { class: "gorunen", stroke: k, d: yolD(l) }))); d.tar = tar; }
+    const tar = taramaCizgileri(o), kal = kalinCizgiler(o);
+    if (d.tar !== tar || d.kal !== kal || d.surum !== kalemSurum) {
+      const yollar = [...tar]; if (kal) kal.forEach((l, i) => yollar.push([cizgiRengi(o, i), [l]]));
+      d.t.replaceChildren(...yollar.map(([k, l]) => svgEl("path", { class: "gorunen", style: kalemStil(k), d: yolD(l) }))); d.tar = tar; d.kal = kal;
+    }
+    d.surum = kalemSurum; d.c.style.display = kal ? "none" : "";
     d.ic.setAttribute("transform", `translate(${o.x} ${o.y}) rotate(${o.rot}) scale(${o.sx} ${o.sy})`);
     d.g.classList.toggle("tasan", tasiyor(o));
     kap.append(d.g); kalan.delete(o.id);
@@ -392,12 +440,35 @@ function paletYaz() {
   const o = seciliNesne(), r = o ? (o.renkler ? null : o.renk) : kalemRengi;
   $("#renkKime").textContent = o ? (o.renkler ? "SVG'nin kendi renkleri" : "seçili nesne") : "yeni çizilenler";
   document.querySelectorAll("#palet button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.renk === r));
+  const k = r && kalemBul(r); $("#kalemAyar").hidden = !k || k.yok; if (!k || k.yok) return;
+  $("#kalemAyar").dataset.id = k.id; yazAlan("#klAd", k.ad); yazAlan("#klUc", k.uc); $("#klSil").hidden = k.id.length === 7;
 }
-for (const [r, ad] of Object.entries(RENKLER)) {
-  const b = document.createElement("button"); b.dataset.renk = r; b.title = ad; b.setAttribute("aria-label", ad); b.style.background = r;
-  b.onclick = () => { const o = seciliNesne(); kalemRengi = r; if (o) { kaydetGecmis(); o.renk = r; o.renkler = null; } ciz(); };
-  $("#palet").append(b);
+function paletKur() {
+  $("#palet").replaceChildren(...ayar.kalemler.map((k) => {
+    const b = document.createElement("button"); b.dataset.renk = k.id; b.title = `${k.ad}, ${tr(k.uc, 2).replace(/0$/, "")} mm`; b.setAttribute("aria-label", k.ad); b.style.background = k.renk;
+    if (k.uc !== 0.4) b.textContent = tr(k.uc, 2).replace(/0$/, "");
+    b.onclick = () => { const o = seciliNesne(); kalemRengi = k.id; if (o) { kaydetGecmis(); o.renk = k.id; o.renkler = null; } ciz(); };
+    return b;
+  }));
 }
+async function kalemKaydet(liste) { ayar = await apiJson("/api/kalemler", { json: { kalemler: liste } }); kalemSurum++; cizilen.clear(); if (!ayar.kalemler.some((k) => k.id === kalemRengi)) kalemRengi = ayar.kalemler[0].id; paletKur(); ciz(); }
+const kalemGuncelle = dene(async () => {
+  const id = $("#kalemAyar").dataset.id, uc = parseFloat($("#klUc").value), ad = $("#klAd").value.trim(), k = kalemBul(id);
+  if (k.uc === uc && k.ad === ad) return;
+  try { await kalemKaydet(ayar.kalemler.map((x) => (x.id === id ? { ...x, uc, ad } : x))); } catch (e) { $("#klUc").value = k.uc; $("#klAd").value = k.ad; throw e; }
+});
+$("#klUc").addEventListener("change", kalemGuncelle); $("#klAd").addEventListener("change", kalemGuncelle);
+$("#klEkle").onclick = dene(async () => {
+  const k = kalemBul($("#kalemAyar").dataset.id), ayni = ayar.kalemler.filter((x) => x.renk === k.renk), kok = ayni[0].ad; let n = 2;
+  while (ayar.kalemler.some((x) => x.id === k.renk + "-" + n || x.ad === kok + " " + n)) n++;
+  const yeni = { id: k.renk + "-" + n, ad: kok + " " + n, renk: k.renk, uc: k.uc }, l = [...ayar.kalemler]; l.splice(l.indexOf(ayni[ayni.length - 1]) + 1, 0, yeni);
+  await kalemKaydet(l); if (!seciliNesne()) kalemRengi = yeni.id; else { kaydetGecmis(); seciliNesne().renk = kalemRengi = yeni.id; } ciz(); $("#klUc").focus(); $("#klUc").select();
+});
+$("#klSil").onclick = dene(async () => {
+  const k = kalemBul($("#kalemAyar").dataset.id); if (!(await onayla(`"${k.ad}" kalemi silinecek. Açık çizimde onu kullananlar aynı renkteki ilk kaleme geçer.`, "Sil"))) return;
+  if (nesneler.some((o) => o.renk === k.id)) { kaydetGecmis(); for (const o of nesneler) if (o.renk === k.id) o.renk = k.renk; }
+  if (kalemRengi === k.id) kalemRengi = k.renk; await kalemKaydet(ayar.kalemler.filter((x) => x.id !== k.id));
+});
 
 /* ---------- özellik paneli ---------- */
 const ADLAR = { yazi: "Yazı", serbest: "Serbest çizim", svg: "SVG", cizgi: "Çizgi", ok: "Ok", kare: "Kare", daire: "Daire", yildiz: "Yıldız", cokgen: "Çokgen", ucgen: "Üçgen" };
@@ -421,6 +492,9 @@ function ozellikYaz() {
   }
   if (cizgi) { const [a, b] = uclar(o); yazAlan("#czBoy", yuv(ara(a, b))); yazAlan("#czAci", yuv(aciDer(a, b))); }
   $("#ozUzun").textContent = `Toplam çizgi boyu ${tr(dunya(o).reduce((t, l) => t + boyu(l), 0))} mm`;
+  const uc = kalemBul(cizgiRengi(o, 0) || o.renk).uc, gec = gecisSayisi(o.kalin || 0, uc);
+  if (document.activeElement !== $("#ozKalin")) $("#ozKalin").value = o.kalin || uc;
+  $("#kalinNot").textContent = gec > 1 ? `${tr(uc, 2).replace(/0$/, "")} mm kalemle yan yana ${gec} geçiş` : "Kalemin kendi kalınlığı, tek geçiş";
   $("#taramaAlan").hidden = !taranabilir(o); $("#tarVar").checked = !!o.tarama; $("#tarAyar").hidden = !o.tarama;
   if (o.tarama) { yazAlan("#tarAra", o.tarama.ara); yazAlan("#tarAci", o.tarama.aci); $("#tarCapraz").checked = o.tarama.capraz; }
   const k = kutu(dunya(o));
@@ -482,6 +556,7 @@ $("#tarVar").onchange = (e) => { sonAlan = null; degistir("tara", (o) => (o.tara
 $("#tarCapraz").onchange = (e) => { sonAlan = null; degistir("capraz", (o) => (o.tarama = { ...o.tarama, capraz: e.target.checked })); sonAlan = null; };
 $("#tarAra").addEventListener("input", (e) => { const v = sayi(e); if (v >= 0.3 && v <= 20) degistir("ara", (o) => (o.tarama = { ...o.tarama, ara: v })); });
 $("#tarAci").addEventListener("input", (e) => { const v = sayi(e); if (v !== null) degistir("aci", (o) => (o.tarama = { ...o.tarama, aci: v })); });
+$("#ozKalin").addEventListener("input", (e) => { const v = sayi(e); if (v >= 0.1 && v <= 20) degistir("kalin", (o) => (o.kalin = v > kalemBul(cizgiRengi(o, 0) || o.renk).uc + 0.02 ? v : null)); });
 function ortala(o) { const k = kutu(dunya(o)); o.x += kagitEn() / 2 - k.x - k.en / 2; o.y += kagitBoy() / 2 - k.y - k.boy / 2; }
 $("#ortala").onclick = () => { kaydetGecmis(); ortala(seciliNesne()); ciz(); };
 function cogalt() { const o = seciliNesne(); if (!o) return; kaydetGecmis(); const y = { ...o, p: { ...o.p }, id: sayac++, x: o.x + 5, y: o.y + 5 }; nesneler.push(y); secili = y.id; ciz(); }
@@ -535,14 +610,14 @@ addEventListener("keyup", (e) => { if (e.key === " ") { bosluk = false; kagit.cl
 addEventListener("blur", () => { bosluk = false; kagit.classList.remove("tasinir"); });
 $("#yakin").onclick = () => yakinlas(1.4); $("#uzak").onclick = () => yakinlas(1 / 1.4); $("#sigdir").onclick = sigdir;
 function ekle(o) { kaydetGecmis(); nesneler.push(o); secili = o.id; }
-function onizle(l) { const p = svgEl("path", { d: yolD(l), stroke: kalemRengi, "stroke-width": Math.max(1, KALEM * olcek) }); $("#onizleme").replaceChildren(p); }
+function onizle(l) { const p = svgEl("path", { d: yolD(l), style: kalemStil(kalemRengi) }); $("#onizleme").replaceChildren(p); }
 function silgi(p) {
   const pay = 7 / olcek;
   for (const o of [...nesneler].reverse()) {
     const l = dunya(o), i = l.findIndex((c) => cizgiUzaklik(p, c) <= pay); if (i < 0) continue;
     if (!is.gecmis) { kaydetGecmis(); is.gecmis = true; }
     if ((o.tur === "svg" || o.tur === "serbest") && l.length > 1) {
-      const n = nesneYap(o.tur, l.filter((_, j) => j !== i), o.p); n.id = o.id; n.renk = o.renk; n.tarama = o.tarama; n.renkler = o.renkler && o.renkler.filter((_, j) => j !== i);
+      const n = nesneYap(o.tur, l.filter((_, j) => j !== i), o.p); n.id = o.id; n.renk = o.renk; n.tarama = o.tarama; n.kalin = o.kalin; n.renkler = o.renkler && o.renkler.filter((_, j) => j !== i);
       nesneler[nesneler.indexOf(o)] = n;
     } else nesneler = nesneler.filter((n) => n !== o);
     return ciz();
@@ -669,7 +744,7 @@ $("#svgDosya").onchange = dene(async (e) => {
 /* ---------- kayıt ---------- */
 const birakilsin = async () => !degisti || !nesneler.length || onayla("Kaydedilmemiş değişiklikler silinecek.", "Kaydetmeden devam et");
 function yukle(liste, ad, id) {
-  cizilen.clear(); nesneler = liste.map((o) => ({ renk: "#1b1b1f", renkler: null, tarama: null, ...o, id: sayac++ })); gecmis = []; gelecek = []; secili = null; kayitId = id; $("#ad").value = ad; degisti = false; ciz();
+  cizilen.clear(); nesneler = liste.map((o) => ({ renk: "#1b1b1f", renkler: null, tarama: null, kalin: null, ...o, id: sayac++ })); gecmis = []; gelecek = []; secili = null; kayitId = id; $("#ad").value = ad; degisti = false; ciz();
 }
 $("#yeni").onclick = async () => { if (await birakilsin()) yukle([], "Adsız çizim", null); };
 $("#kaydet").onclick = dene(async () => {
@@ -696,11 +771,11 @@ const yuk = () => { const cok = kullanilanRenkler().length > 1; return { ad: $("
 function kalemYaz() {
   const r = kullanilanRenkler(); if (!r.includes(cizilecek)) cizilecek = r.find((x) => !cizilen.has(x)) || r[0] || null;
   $("#kalemler").hidden = r.length < 2;
-  const imza = r.join() + "|" + cizilecek + "|" + [...cizilen].join(), u = $("#kalemListe"); if (u.dataset.imza === imza) return; u.dataset.imza = imza;
+  const imza = r.join() + "|" + cizilecek + "|" + [...cizilen].join() + "|" + kalemSurum, u = $("#kalemListe"); if (u.dataset.imza === imza) return; u.dataset.imza = imza;
   u.replaceChildren(...r.map((x) => {
     const l = document.createElement("label"), g = document.createElement("input"), n = document.createElement("i"), s = document.createElement("span");
-    g.type = "radio"; g.name = "kalem"; g.checked = x === cizilecek; g.onchange = () => { cizilecek = x; dugmeler(); }; n.style.background = x; s.textContent = cizilen.has(x) ? "gönderildi" : "";
-    l.append(g, n, renkAdi(x), s); return l;
+    g.type = "radio"; g.name = "kalem"; g.checked = x === cizilecek; g.onchange = () => { cizilecek = x; dugmeler(); }; n.style.background = kalemBul(x).renk; s.textContent = cizilen.has(x) ? "gönderildi" : "";
+    l.append(g, n, `${renkAdi(x)}, ${tr(kalemBul(x).uc, 2).replace(/0$/, "")} mm`, s); return l;
   }));
 }
 function dugmeler() {
@@ -765,7 +840,7 @@ $("#prSil").onclick = dene(async () => { if (await onayla(`"${ayar.profil}" kâ�
   try {
     [ayar, fontlar] = await Promise.all([apiJson("/api/ayarlar"), apiJson("/static/fontlar.json")]);
     for (const [k, f] of Object.entries(fontlar)) $("#ozFont").append(new Option(f.ad, k));
-    ayarGoster(); kagitKur(); new ResizeObserver(() => { olcekHesapla(); }).observe(kagit);
+    ayarGoster(); paletKur(); kagitKur(); new ResizeObserver(() => { olcekHesapla(); }).observe(kagit);
     await durumBak();
     (function dongu() { setTimeout(async () => { if (!document.hidden) await durumBak(); dongu(); }, 3000); })();
   } catch (e) { bildir(e.message, true); }
