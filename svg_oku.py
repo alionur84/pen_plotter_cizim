@@ -1,11 +1,34 @@
 """SVG'yi mm cinsinden cizgilere cevirir (sol ust kose 0,0)."""
 import io
 import math
+import re
+import xml.etree.ElementTree as ET
 
 from svgelements import SVG, Close, Image, Line, Move, Path, Shape, Text
 
 MM = 25.4 / 96  # SVG pikseli -> mm
 HATA = 0.06     # mm; egrilerde izin verilen sapma
+
+
+class SvgHata(ValueError):
+    """Kullaniciya gosterilecek, anlasilir hata."""
+
+
+def _olcu_duzelt(veri):
+    """En/boyu em, % gibi goreli birimle verilmis (ikon sitelerindeki) SVG'de olcuyu viewBox'tan alir."""
+    kok = ET.fromstring(veri)
+    kutu = re.split(r"[\s,]+", (kok.get("viewBox") or "").strip())
+    if len(kutu) != 4:
+        return veri
+    stil = [p.split(":", 1) for p in (kok.get("style") or "").split(";") if ":" in p]
+    stil = [(a.strip(), b.strip()) for a, b in stil]
+    deger = {ad: dict(stil).get(ad, kok.get(ad) or "") for ad in ("width", "height")}
+    if all(re.fullmatch(r"\s*\+?[\d.]+(e[+-]?\d+)?\s*(px|mm|cm|in|pt|pc)?\s*", v, re.I) for v in deger.values()):
+        return veri
+    kok.set("style", ";".join(f"{a}:{b}" for a, b in stil if a not in deger))
+    kok.set("width", kutu[2])
+    kok.set("height", kutu[3])
+    return ET.tostring(kok)
 
 
 def _duz(seg):
@@ -60,7 +83,7 @@ def _renk(e):
 
 
 def oku(veri):
-    svg = SVG.parse(io.BytesIO(veri), reify=True, ppi=96)
+    svg = SVG.parse(io.BytesIO(_olcu_duzelt(veri)), reify=True, ppi=96)
     cizgiler, renkler, atlanan = [], [], set()
     for e in svg.elements():
         if isinstance(e, Text):
@@ -89,5 +112,5 @@ def oku(veri):
     cizgiler = [[[round(x, 3), round(y, 3)] for x, y in c] for c in cizgiler]
     if not cizgiler:
         ek = " Dosyada yalnızca " + " ve ".join(sorted(atlanan)) + " var." if atlanan else ""
-        raise ValueError("Bu SVG'de çizilebilecek çizgi bulunamadı." + ek)
+        raise SvgHata("Bu SVG'de çizilebilecek çizgi bulunamadı." + ek)
     return cizgiler, renkler, sorted(atlanan)

@@ -17,6 +17,9 @@
     <span class="ayrac"></span>
     <button id="geri" title="Geri al (Ctrl/Cmd+Z)">Geri al</button>
     <button id="ileri" title="Yinele (Ctrl/Cmd+Shift+Z)">Yinele</button>
+    <span class="ayrac"></span>
+    <button id="kopyala" title="Kopyala (Ctrl/Cmd+C)">Kopyala</button>
+    <button id="yapistir" title="Yapıştır (Ctrl/Cmd+V)">Yapıştır</button>
   </div>
 </header>
 
@@ -78,7 +81,19 @@
     </section>
     <section id="cokluBolum" hidden>
       <h2 id="cokluSayi"></h2>
-      <div class="dugmeler"><button id="birlestir">Birleştir</button><button id="cokluSil" class="tehlike">Sil</button></div>
+      <div class="dugmeler"><button id="birlestir">Birleştir</button><button id="cokluCogalt">Çoğalt</button><button id="cokluSil" class="tehlike">Sil</button></div>
+      <h3>Hizala</h3>
+      <label>Neye göre <select id="hizaYer"><option value="secim">Birbirine</option><option value="kagit">Kâğıda</option></select></label>
+      <div class="dugmeler uclu"><button data-hizala="x,0">Sola</button><button data-hizala="x,0.5">Yatay ortaya</button><button data-hizala="x,1">Sağa</button><button data-hizala="y,0">Üste</button><button data-hizala="y,0.5">Dikey ortaya</button><button data-hizala="y,1">Alta</button></div>
+      <div class="dugmeler"><button data-dagit="x" title="Aradaki boşlukları yatayda eşitler">Yatay eşit aralık</button><button data-dagit="y" title="Aradaki boşlukları dikeyde eşitler">Dikey eşit aralık</button></div>
+      <h3>Çizgiye diz</h3>
+      <div id="dizYok" class="not">Nesnelerle birlikte, üzerine dizilecekleri çizgiyi (ya da daire gibi bir şekli) de seç.</div>
+      <div id="dizAyar">
+        <label>Dizilecek çizgi <select id="dizYol"></select></label>
+        <label>Kaç tane <input id="dizAdet" type="number" min="1" max="500" step="1"></label>
+        <label class="tik"><input type="checkbox" id="dizDon"> Çizginin yönüne döndür</label>
+        <button id="diz">Çizgiye diz</button>
+      </div>
     </section>
     <section id="ozellik" hidden>
       <h2 id="ozBaslik">Seçili</h2>
@@ -135,6 +150,18 @@
       </div>
     </section>
 
+    <section id="desenBolum" hidden>
+      <h2>Kâğıda döşe</h2>
+      <div class="satir">
+        <label>Yatay boşluk <span class="birim"><input id="dsX" type="number" min="0" step="1" value="5"> mm</span></label>
+        <label>Dikey boşluk <span class="birim"><input id="dsY" type="number" min="0" step="1" value="5"> mm</span></label>
+      </div>
+      <label>Kenar payı <span class="birim"><input id="dsPay" type="number" min="0" step="1" value="0"> mm</span></label>
+      <label class="tik"><input type="checkbox" id="dsTugla"> Sıraları yarım kaydır (tuğla gibi)</label>
+      <p class="not" id="dsNot"></p>
+      <button id="desen">Kâğıdı desenle doldur</button>
+    </section>
+
     <section id="plotter">
       <h2>Plotter <span id="durum" class="durum">bakılıyor</span></h2>
       <div id="ilerleme" hidden>
@@ -180,6 +207,7 @@
             <label class="yanyana">Z ofseti <input id="zOfset" type="number" min="0" max="2" step="0.05"> mm</label></li>
           <li><button data-is="kaldir">Kalemi kaldır</button></li>
         </ol>
+        <button data-is="kagit" title="Kalemi bulunduğu yerden 150 mm kaldırır">Kâğıdı alacağım</button>
       </fieldset>
       <div id="kalemler" hidden>
         <p class="not">Sırayla çiz. Kalem değişince 2–5. adımları tekrarla, kâğıdı oynatma.</p>

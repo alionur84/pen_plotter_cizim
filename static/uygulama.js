@@ -355,7 +355,7 @@ function birlestir() {
   nesneler.splice(yer + 1, 0, n); nesneler = nesneler.filter((o) => !l.includes(o)); secimYap([n.id]); ciz();
   bildir("Birleştirildi." + (duz ? " Kalınlık ve taramalar düz çizgiye dönüştü." : ""));
 }
-$("#birlestir").onclick = birlestir; $("#cokluSil").onclick = () => sil();
+$("#birlestir").onclick = birlestir; $("#cokluSil").onclick = () => sil(); $("#cokluCogalt").onclick = () => cogalt();
 
 /* ---------- yazı ---------- */
 function yaziCizgileri(p) {
@@ -564,10 +564,10 @@ $("#klSil").onclick = dene(async () => {
 });
 
 /* ---------- özellik paneli ---------- */
-const ADLAR = { yazi: "Yazı", serbest: "Serbest çizim", svg: "SVG", cizgi: "Çizgi", ok: "Ok", kare: "Kare", daire: "Daire", yildiz: "Yıldız", cokgen: "Çokgen", ucgen: "Üçgen", parca: "Parça" };
+const ADLAR = { yazi: "Yazı", serbest: "Serbest çizim", svg: "SVG", cizgi: "Çizgi", ok: "Ok", kare: "Kare", daire: "Daire", yildiz: "Yıldız", cokgen: "Çokgen", ucgen: "Üçgen", parca: "Parça", desen: "Desen" };
 function yazAlan(s, v) { const e = $(s); if (document.activeElement !== e) e.value = v; }
 function ozellikYaz() {
-  const o = seciliNesne(); $("#ozellik").hidden = !o; $("#cokluBolum").hidden = !coklu.length; $("#cokluSayi").textContent = coklu.length + " nesne seçili"; if (!o) return;
+  const o = seciliNesne(); $("#ozellik").hidden = !o; $("#cokluBolum").hidden = !coklu.length; $("#cokluSayi").textContent = coklu.length + " nesne seçili"; dizYaz(); desenYaz(); if (!o) return;
   $("#ozBaslik").textContent = ADLAR[o.tur];
   $("#yaziAlan").hidden = o.tur !== "yazi"; $("#kenarAlan").hidden = o.tur !== "cokgen";
   if (o.tur === "yazi") {
@@ -652,9 +652,106 @@ $("#tarAci").addEventListener("input", (e) => { const v = sayi(e); if (v !== nul
 $("#ozKalin").addEventListener("input", (e) => { const v = sayi(e); if (v >= 0.1 && v <= 20) degistir("kalin", (o) => (o.kalin = v > kalemBul(cizgiRengi(o, 0) || o.renk).uc + 0.02 ? v : null)); });
 function ortala(o) { const k = kutu(dunya(o)); o.x += kagitEn() / 2 - k.x - k.en / 2; o.y += kagitBoy() / 2 - k.y - k.boy / 2; }
 $("#ortala").onclick = () => { kaydetGecmis(); ortala(seciliNesne()); ciz(); };
-function cogalt() { const o = seciliNesne(); if (!o) return; kaydetGecmis(); const y = { ...o, p: { ...o.p }, id: sayac++, x: o.x + 5, y: o.y + 5 }; nesneler.push(y); secimYap([y.id]); ciz(); }
+const esle = (o, ek = {}) => ({ ...o, p: { ...o.p }, cizgiler: o.cizgiler.slice(), id: sayac++, ...ek });
+function koyVeSec(l) { kaydetGecmis(); nesneler.push(...l); if (arac !== "sec") aracSec("sec"); secimYap(l.map((o) => o.id)); ciz(); }
+function cogalt() { const l = secimdekiler(); if (l.length) koyVeSec(l.map((o) => esle(o, { x: o.x + 5, y: o.y + 5 }))); }
+/* Pano sayfada durur: başka bir çizim açılınca da yapıştırılabilir. */
+let pano = [], panoKac = 0;
+function kopyala() { const l = secimdekiler(); if (!l.length) return; pano = l.map((o) => esle(o)); panoKac = 0; dugmeler(); bildir(l.length > 1 ? l.length + " nesne kopyalandı." : "Kopyalandı."); }
+function yapistir() { if (!pano.length) return; const k = 5 * ++panoKac; koyVeSec(pano.map((o) => esle(o, { x: o.x + k, y: o.y + k }))); }
+$("#kopyala").onclick = kopyala; $("#yapistir").onclick = yapistir;
 function sil() { const l = secimdekiler(); if (!l.length) return; kaydetGecmis(); nesneler = nesneler.filter((o) => !l.includes(o)); secimYap([]); ciz(); }
 $("#cogalt").onclick = cogalt; $("#sil").onclick = sil;
+
+/* ---------- hizalama, çizgiye dizme, desen ---------- */
+const gercekKutu = (o) => kutu(kalinCizgiler(o) || dunya(o));
+document.querySelectorAll("[data-hizala]").forEach((b) => (b.onclick = () => {
+  const l = secimdekiler(); if (l.length < 2) return;
+  const [ek, k] = b.dataset.hizala.split(","), u = ek === "x" ? "en" : "boy", t = l.map((o) => kutu(dunya(o)));
+  let bas = 0, son = ek === "x" ? kagitEn() : kagitBoy();
+  if ($("#hizaYer").value === "secim") { bas = Math.min(...t.map((q) => q[ek])); son = Math.max(...t.map((q) => q[ek] + q[u])); }
+  kaydetGecmis(); l.forEach((o, i) => (o[ek] += bas + (son - bas - t[i][u]) * +k - t[i][ek])); ciz();
+}));
+document.querySelectorAll("[data-dagit]").forEach((b) => (b.onclick = () => {
+  const ek = b.dataset.dagit, u = ek === "x" ? "en" : "boy", l = secimdekiler().map((o) => ({ o, k: kutu(dunya(o)) })).sort((a, c) => a.k[ek] + a.k[u] / 2 - c.k[ek] - c.k[u] / 2);
+  if (l.length < 3) return bildir("Eşit aralık için en az üç nesne seç.", true);
+  const bas = l[0].k[ek], son = Math.max(...l.map((q) => q.k[ek] + q.k[u])), bosluk = (son - bas - l.reduce((t, q) => t + q.k[u], 0)) / (l.length - 1);
+  kaydetGecmis(); let yer = bas; for (const q of l) { q.o[ek] += yer - q.k[ek]; yer += q.k[u] + bosluk; } ciz();
+}));
+/* Çizgiye dizme: yol, tek çizgili nesnelerden seçilir; önce çizgiye benzeyenler önerilir. */
+const YOL_SIRA = ["cizgi", "serbest", "ok", "daire", "cokgen", "ucgen", "yildiz", "kare", "parca", "svg"];
+const yolAdaylari = () => secimdekiler().filter((o) => o.tur === "ok" || (o.cizgiler.length === 1 && YOL_SIRA.includes(o.tur))).sort((a, b) => YOL_SIRA.indexOf(a.tur) - YOL_SIRA.indexOf(b.tur));
+function dizYaz() {
+  if (!coklu.length) return;
+  const l = yolAdaylari(), s = $("#dizYol"), imza = coklu.join() + "|" + l.map((o) => o.id).join();
+  $("#dizYok").hidden = !!l.length; $("#dizAyar").hidden = !l.length;
+  if (s.dataset.imza === imza) return;
+  const eski = +s.value; s.dataset.imza = imza;
+  s.replaceChildren(...l.map((o) => new Option(`${ADLAR[o.tur]}, ${tr(boyu(dunya(o)[0]), 0)} mm`, o.id)));
+  if (l.some((o) => o.id === eski)) s.value = eski;
+  $("#dizAdet").value = coklu.length === 2 ? 5 : coklu.length - 1;
+}
+/* Yolun başından u mm ilerideki nokta */
+function yolNokta(l, u) {
+  for (let i = 1; i < l.length; i++) {
+    const [a, b] = [l[i - 1], l[i]], d = ara(a, b);
+    if (d > 0 && u <= d) { const t = Math.max(0, u / d); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+    u -= d;
+  }
+  return l[l.length - 1];
+}
+/* Oradaki yön (derece): noktanın iki yanına bakar, köşede ikisinin ortasını verir */
+function yolYon(l, u, boy, kap) {
+  const h = Math.min(0.5, boy / 4), yer = (v) => yolNokta(l, kap ? (v + boy) % boy : Math.max(0, Math.min(boy, v))), a = yer(u - h), b = yer(u + h);
+  return (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+}
+$("#diz").onclick = () => {
+  const yol = nesneler.find((o) => o.id === +$("#dizYol").value), l = secimdekiler().filter((o) => o !== yol), n = Math.round(parseFloat($("#dizAdet").value));
+  if (!yol || !l.length) return;
+  if (!(n >= l.length && n <= 500)) return bildir(`Sayı en az ${l.length}, en çok 500 olmalı.`, true);
+  const c = dunya(yol)[0], u = boyu(c), kap = kapali(c), adim = u / (kap ? n : Math.max(1, n - 1));
+  kaydetGecmis(); const hepsi = [];
+  for (let i = 0; i < n; i++) {
+    const kay = l[i % l.length], o = i < l.length ? kay : esle(kay), v = n === 1 && !kap ? u / 2 : i * adim, y = { n: yolNokta(c, v), a: yolYon(c, v, u, kap) };
+    if (i >= l.length) nesneler.push(o);
+    hepsi.push([o, y]);
+  }
+  for (const [o, y] of hepsi) {
+    if ($("#dizDon").checked) o.rot = yuv(y.a, 2);
+    o.x = y.n[0]; o.y = y.n[1];
+  }
+  secimYap([yol.id, ...hepsi.map(([o]) => o.id)]); ciz(); bildir(`${n} nesne çizgiye dizildi. Çizgi duruyor, istemiyorsan silebilirsin.`);
+};
+/* Desen: seçimin tamamı bir karo sayılır, kâğıda sığan bütün karolar ortalanarak dizilir. */
+function desenHesap() {
+  const l = secimdekiler(); if (!l.length) return null;
+  const [bx, by, pay] = ["#dsX", "#dsY", "#dsPay"].map((s) => parseFloat($(s).value)); if (![bx, by, pay].every((v) => v >= 0)) return { hata: "Boşluklar ve kenar payı 0 ya da daha büyük olmalı." };
+  const k = kutu(l.flatMap((o) => { const q = gercekKutu(o); return [[[q.x, q.y], [q.x + q.en, q.y + q.boy]]]; }));
+  const W = kagitEn() - 2 * pay, H = kagitBoy() - 2 * pay, ax = Math.max(k.en + bx, 0.5), ay = Math.max(k.boy + by, 0.5);
+  const sutun = Math.floor((W - k.en) / ax + 1 + 1e-6), satir = Math.floor((H - k.boy) / ay + 1 + 1e-6);
+  if (sutun < 1 || satir < 1) return { hata: "Seçim, kenar payıyla birlikte kâğıda sığmıyor." };
+  const tugla = $("#dsTugla").checked, x0 = pay + (W - (sutun - 1) * ax - k.en) / 2 - k.x, y0 = pay + (H - (satir - 1) * ay - k.boy) / 2 - k.y;
+  // Tuğlada tek sıralar yarım adım kayar; sığmıyorsa bir karo eksik olur, sığıyorsa hepsi birlikte ortalanır
+  const tam = tugla && satir > 1 && (sutun - 0.5) * ax + k.en <= W + 1e-6, kay = tam ? -ax / 4 : 0, yer = [];
+  for (let r = 0; r < satir; r++) { const tek = tugla && r % 2; for (let s = 0; s < (tek && !tam ? sutun - 1 : sutun); s++) yer.push([x0 + kay + (s + (tek ? 0.5 : 0)) * ax, y0 + r * ay]); }
+  return { l, yer, sutun, satir, nokta: yer.length * l.reduce((t, o) => t + o.cizgiler.reduce((a, c) => a + c.length, 0), 0) };
+}
+function desenYaz() {
+  const h = desenHesap(); $("#desenBolum").hidden = !h; if (!h) return;
+  const cok = h.nokta > 300000; $("#desen").disabled = !!h.hata || cok; $("#dsNot").classList.toggle("hatali", !!h.hata || cok);
+  $("#dsNot").textContent = h.hata || (cok ? `${h.yer.length} tekrar çok fazla. Boşluğu artır ya da şekli büyüt.` : `${h.satir} sıra, toplam ${h.yer.length} tekrar`);
+}
+for (const s of ["#dsX", "#dsY", "#dsPay", "#dsTugla"]) $(s).addEventListener("input", desenYaz);
+$("#desen").onclick = () => {
+  const h = desenHesap(); if (!h || h.hata) return;
+  const yeni = h.l.map((o) => {
+    const c = dunya(o), l = [], r = [];
+    for (const [x, y] of h.yer) c.forEach((q, i) => { l.push(q.map(([a, b]) => [a + x, b + y])); r.push(cizgiRengi(o, i)); });
+    const n = cizgilerden(l, r, o.kalin, taranabilir(o) ? o.tarama : null); n.tur = "desen"; return n;
+  });
+  kaydetGecmis(); nesneler = nesneler.filter((o) => !h.l.includes(o)); nesneler.push(...yeni); secimYap(yeni.map((o) => o.id)); ciz();
+  bildir(`${h.yer.length} tekrarlı desen yapıldı. Geri almak için Ctrl/Cmd+Z.`);
+};
 
 /* ---------- araçlar ve fare/dokunma ---------- */
 function aracSec(a) {
@@ -710,7 +807,7 @@ function silgi(p) {
   for (const o of [...nesneler].reverse()) {
     const l = dunya(o), i = l.findIndex((c) => cizgiUzaklik(p, c) <= pay); if (i < 0) continue;
     if (!is.gecmis) { kaydetGecmis(); is.gecmis = true; }
-    if (["svg", "serbest", "parca"].includes(o.tur) && l.length > 1) {
+    if (["svg", "serbest", "parca", "desen"].includes(o.tur) && l.length > 1) {
       const n = nesneYap(o.tur, l.filter((_, j) => j !== i), o.p); n.id = o.id; n.renk = o.renk; n.tarama = o.tarama; n.kalin = o.kalin; n.renkler = o.renkler && o.renkler.filter((_, j) => j !== i);
       nesneler[nesneler.indexOf(o)] = n;
     } else nesneler = nesneler.filter((n) => n !== o);
@@ -826,6 +923,10 @@ document.addEventListener("keydown", (e) => {
   if (c && k === "z") { e.preventDefault(); e.shiftKey ? geriAl(gelecek, gecmis) : geriAl(gecmis, gelecek); }
   else if (c && k === "y") { e.preventDefault(); geriAl(gelecek, gecmis); }
   else if (c && k === "d") { e.preventDefault(); cogalt(); }
+  else if (c && k === "c" && secimdekiler().length) { e.preventDefault(); kopyala(); }
+  else if (c && k === "x" && secimdekiler().length) { e.preventDefault(); kopyala(); panoKac = -1; sil(); }
+  else if (c && k === "v" && pano.length) { e.preventDefault(); yapistir(); }
+  else if (c && k === "a") { e.preventDefault(); aracSec("sec"); secimYap(nesneler.map((o) => o.id)); ciz(); }
   else if (k === "delete" || k === "backspace") { e.preventDefault(); sil(); }
   else if (k === "escape") aracSec("sec");
   else if (k === " " && !e.target.matches("button,summary")) { e.preventDefault(); bosluk = true; kagit.classList.add("tasinir"); }
@@ -892,6 +993,7 @@ function kalemYaz() {
 }
 function dugmeler() {
   $("#geri").disabled = !gecmis.length; $("#ileri").disabled = !gelecek.length;
+  $("#kopyala").disabled = !secimdekiler().length; $("#yapistir").disabled = !pano.length;
   kalemYaz(); $("#gonder").textContent = kullanilanRenkler().length > 1 ? renkAdi(cizilecek) + " kalemi çiz" : "Gönder ve çiz";
   const tasan = nesneler.some(tasiyor), bos = !nesneler.some((o) => o.cizgiler.length), n = $("#gonderNot");
   $("#gonder").disabled = tasan || bos || plotterDurum !== "hazir"; $("#indir").disabled = tasan || bos;

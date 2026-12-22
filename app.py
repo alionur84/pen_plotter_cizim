@@ -38,6 +38,8 @@ TABLA = 235
 
 # Kalemin son gonderilen [x, y] yeri. X/Y sifirlanmadan ya da cizimden sonra bilinmez (None).
 konum = None
+KAGIT_KALK = 150  # mm; "Kagidi alacagim" kalemi bu kadar kaldirir
+yukselme = 0  # o dugmeyle cikilan ve henuz inilmeyen mm; ust uste basilip Z sonuna dayanmasin
 kilit = threading.Lock()
 
 app = Flask(__name__)
@@ -246,11 +248,11 @@ def svg():
         raise Hata("Dosya gelmedi.")
     try:
         cizgiler, renkler, atlanan = svg_oku.oku(f.read())
-    except ValueError:
+    except svg_oku.SvgHata:
         raise
     except Exception:
         app.logger.exception("SVG okunamadi")
-        raise Hata("Bu dosya SVG olarak okunamadı.")
+        raise Hata("Bu dosya SVG olarak okunamadı. Dosya bozuk ya da desteklenmeyen bir özellik içeriyor olabilir.")
     return jsonify(cizgiler=cizgiler, renkler=renkler, atlanan=atlanan)
 
 
@@ -319,10 +321,10 @@ def ozetle():
 
 @app.post("/api/gonder")
 def gonder():
-    global konum
+    global konum, yukselme
     metin, ozet, dosya = _uret()
     bosta_olmali()
-    konum = None
+    konum, yukselme = None, 0
     octo("POST", "/api/files/local", timeout=60,
          files={"file": (dosya, metin.encode())}, data={"select": "true", "print": "true"})
     return jsonify(dosya=dosya, **ozet)
@@ -330,10 +332,10 @@ def gonder():
 
 @app.get("/api/durum")
 def durum():
-    global konum
+    global konum, yukselme
     kod, d = durum_bayrak()
     if kod != "hazir":
-        konum = None
+        konum, yukselme = None, 0
     p = d.get("progress") or {}
     return jsonify(durum=kod, metin=d.get("state"),
                    dosya=((d.get("job") or {}).get("file") or {}).get("name"),
@@ -347,10 +349,10 @@ def plotter(is_):
 
 
 def _plotter(is_, d):
-    global konum
+    global konum, yukselme
     a = ayarlar()
     if is_ == "baglan":
-        konum = None
+        konum, yukselme = None, 0
         octo("POST", "/api/connection", json={"command": "connect"})
     elif is_ == "duraklat":
         octo("POST", "/api/job", json={"command": "pause", "action": "pause"})
@@ -369,8 +371,15 @@ def _plotter(is_, d):
             konum = hedef
         elif is_ == "degiyor":
             komut(f"G92 Z{a['z_ofset']:g}")
+            yukselme = 0
         elif is_ == "kaldir":
             komut("G90", f"G1 Z{a['z_ust']:g} F{a['hiz_z']:g}")
+            yukselme = 0
+        elif is_ == "kagit":
+            if yukselme:
+                raise Hata("Kalem zaten yukarıda.")
+            komut("M84 S0", "G91", f"G1 Z{KAGIT_KALK} F{a['hiz_z']:g}", "G90")
+            yukselme = KAGIT_KALK
         elif is_ == "jog":
             eksen, mm = d.get("eksen"), float(d.get("mm", 0))
             if eksen not in ("x", "y", "z") or not 0 < abs(mm) <= 50:
@@ -378,6 +387,8 @@ def _plotter(is_, d):
             hiz = a["hiz_z"] if eksen == "z" else a["hiz_gez"]
             if eksen == "z" or konum is None:
                 komut("G91", f"G1 {eksen.upper()}{mm:g} F{hiz:g}", "G90")
+                if eksen == "z" and yukselme:
+                    yukselme = max(0, yukselme + mm)
             else:
                 # Mutlak hareket: ekrandaki konum plotter'inkiyle ayni kalir
                 hedef, i = list(konum), "xy".index(eksen)
