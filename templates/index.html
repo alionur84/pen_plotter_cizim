@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plotter</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 24C10 4 16 30 28 8' fill='none' stroke='%231f4fd1' stroke-width='4' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
+</head>
+<body>
+<header>
+  <input id="ad" aria-label="Çizimin adı" value="Adsız çizim" maxlength="80">
+  <div class="ust-dugme">
+    <button id="yeni">Yeni</button>
+    <button id="ac">Aç</button>
+    <button id="kaydet">Kaydet</button>
+    <span class="ayrac"></span>
+    <button id="geri" title="Geri al (Ctrl/Cmd+Z)">Geri al</button>
+    <button id="ileri" title="Yinele (Ctrl/Cmd+Shift+Z)">Yinele</button>
+  </div>
+</header>
+
+<main>
+  <nav id="araclar" aria-label="Araçlar">
+    <button data-arac="sec" class="aktif"><svg viewBox="0 0 24 24"><path d="M6 3l12 10-6 1 3 6-2.5 1-3-6L6 19z"/></svg>Seç</button>
+    <button data-arac="yazi"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Yazı</button>
+    <button data-arac="kalem"><svg viewBox="0 0 24 24"><path d="M3 17c4-12 7 6 11-4 2-5 5-5 7-3"/></svg>Kalem</button>
+    <button data-arac="silgi"><svg viewBox="0 0 24 24"><path d="M9 20l-5-5L15 4l6 6-10 10zM9 10l6 6M9 20h12"/></svg>Silgi</button>
+    <button data-arac="olc"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21zM7 12l2 2M10 9l3 3M13 6l2 2"/></svg>Ölç</button>
+    <button data-arac="cizgi"><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/></svg>Çizgi</button>
+    <button data-arac="ok"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M11 4h9v9"/></svg>Ok</button>
+    <button data-arac="kare"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/></svg>Kare</button>
+    <button data-arac="ucgen"><svg viewBox="0 0 24 24"><path d="M9 4l12 15H3z"/></svg>Üçgen</button>
+    <button data-arac="daire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg>Daire</button>
+    <button data-arac="yildiz"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 6 6.4.6-4.8 4.300 1.400 6.300L12 17l-5.600 3.200 1.400-6.300L3 9.600 9.400 9z"/></svg>Yıldız</button>
+    <button data-arac="cokgen"><svg viewBox="0 0 24 24"><path d="M7 4h10l5 8-5 8H7l-5-8z"/></svg>Çokgen</button>
+    <button id="svgYukle"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>SVG</button>
+    <input type="file" id="svgDosya" accept=".svg,image/svg+xml" hidden>
+  </nav>
+
+  <section id="masa">
+    <div id="cokgenCubuk" class="cubuk" hidden>
+      <span>Köşe sayısı</span>
+      <button data-kenar="3">3</button><button data-kenar="4">4</button><button data-kenar="5">5</button><button data-kenar="6">6</button><button data-kenar="8">8</button>
+      <input id="kenarSayi" type="number" min="3" max="24" step="1" aria-label="Başka bir köşe sayısı">
+      <span class="ipucu">Merkeze bas, dışarı doğru sürükle</span>
+    </div>
+    <div id="olcCubuk" class="cubuk" hidden><span class="ipucu">İki nokta arasında sürükle ya da ölçmek istediğin çizgiye tıkla</span></div>
+    <svg id="kagit" xmlns="http://www.w3.org/2000/svg" aria-label="Kâğıt">
+      <g id="cetvel"></g><rect id="zemin"/><g id="izgara"></g><g id="nesneler"></g><g id="onizleme"></g><g id="olcum"></g><g id="tutamaklar"></g>
+    </svg>
+    <div id="etiket" hidden></div>
+    <div id="alt">
+      <label>Kâğıt <select id="profil"></select></label><span id="kagitBilgi"></span>
+    </div>
+  </section>
+
+  <aside>
+    <section id="renkBolum">
+      <h2>Renk <span id="renkKime" class="durum"></span></h2>
+      <div id="palet" role="group" aria-label="Kalem rengi"></div>
+    </section>
+    <section id="ozellik" hidden>
+      <h2 id="ozBaslik">Seçili</h2>
+      <div id="yaziAlan" hidden>
+        <textarea id="ozMetin" rows="3" aria-label="Yazı"></textarea>
+        <div class="satir">
+          <label>Yazı tipi <select id="ozFont"></select></label>
+          <label>Harf boyu <span class="birim"><input id="ozBoy" type="number" min="2" max="150" step="1"> mm</span></label>
+        </div>
+        <label>Hizalama <select id="ozHiza"><option value="0">Sola</option><option value="0.5">Ortaya</option><option value="1">Sağa</option></select></label>
+        <p class="not uyari" id="harfUyari" hidden></p>
+      </div>
+      <label id="kenarAlan" hidden>Köşe sayısı <input id="ozKenar" type="number" min="3" max="24" step="1"></label>
+      <div id="ucgenAlan" hidden>
+        <div class="satir uc3">
+          <label>Sol kenar <input id="ucSol" type="number" min="0.1" step="1"></label>
+          <label>Alt kenar <input id="ucAlt" type="number" min="0.1" step="1"></label>
+          <label>Sağ kenar <input id="ucSag" type="number" min="0.1" step="1"></label>
+        </div>
+        <p class="not uyari" id="ucUyari" hidden>Bu üç kenarla üçgen olmuyor, o yüzden henüz uygulanmadı: en uzun kenar, diğer ikisinin toplamından kısa olmalı.</p>
+        <p class="not" id="ucAci"></p>
+      </div>
+      <div class="satir" id="cizgiAlan" hidden>
+        <label>Uzunluk <span class="birim"><input id="czBoy" type="number" min="0.1" step="1"> mm</span></label>
+        <label>Açı <span class="birim"><input id="czAci" type="number" step="5"> °</span></label>
+      </div>
+      <div id="enBoyAlan"><div class="satir">
+        <label>En <span class="birim"><input id="ozEn" type="number" min="0.1" step="1"> mm</span></label>
+        <label>Boy <span class="birim"><input id="ozBoyu" type="number" min="0.1" step="1"> mm</span></label>
+      </div>
+      <label class="tik"><input type="checkbox" id="ozOran" checked> Oranı koru</label></div>
+      <div class="satir">
+        <label>Soldan <span class="birim"><input id="ozX" type="number" step="1"> mm</span></label>
+        <label>Üstten <span class="birim"><input id="ozY" type="number" step="1"> mm</span></label>
+      </div>
+      <label id="rotAlan">Döndür <span class="birim"><input id="ozRot" type="number" step="5"> °</span></label>
+      <p class="not" id="ozUzun"></p>
+      <div id="taramaAlan">
+        <label class="tik"><input type="checkbox" id="tarVar"> İçini tara</label>
+        <div id="tarAyar" hidden>
+          <div class="satir">
+            <label>Çizgi aralığı <span class="birim"><input id="tarAra" type="number" min="0.3" max="20" step="0.1"> mm</span></label>
+            <label>Açı <span class="birim"><input id="tarAci" type="number" min="-180" max="180" step="15"> °</span></label>
+          </div>
+          <label class="tik"><input type="checkbox" id="tarCapraz"> Çapraz tara</label>
+        </div>
+      </div>
+      <div class="dugmeler">
+        <button id="ortala">Kâğıda ortala</button>
+        <button id="cogalt">Çoğalt</button>
+        <button id="sil" class="tehlike">Sil</button>
+      </div>
+    </section>
+
+    <section id="plotter">
+      <h2>Plotter <span id="durum" class="durum">bakılıyor</span></h2>
+      <div id="ilerleme" hidden>
+        <progress id="cubuk" max="100" value="0"></progress>
+        <p id="ilerlemeMetin" class="not"></p>
+      </div>
+      <button id="baglan" hidden>Bağlan</button>
+      <div class="dugmeler" id="isDugme" hidden>
+        <button id="duraklat">Duraklat</button>
+        <button id="devam">Devam et</button>
+        <button id="iptal" class="tehlike">Çizimi iptal et</button>
+      </div>
+      <fieldset id="kurulum" disabled>
+        <ol>
+          <li><button data-is="hazirla">Hazırla</button><span>Kalem 10 mm kalkar, X/Y sıfırlanır</span></li>
+          <li><button data-is="ortaya">Kâğıdın ortasına git</button></li>
+          <li><span>Kalemi kâğıda değene kadar indir</span>
+            <div class="jog">
+              <div class="yon">
+                <button data-jog="y,1" aria-label="Kalemi arkaya götür">↑</button>
+                <button data-jog="x,-1" aria-label="Kalemi sola götür">←</button>
+                <button data-jog="x,1" aria-label="Kalemi sağa götür">→</button>
+                <button data-jog="y,-1" aria-label="Kalemi öne götür">↓</button>
+              </div>
+              <div class="zyon">
+                <button data-jog="z,1">Z yukarı</button>
+                <button data-jog="z,-1">Z aşağı</button>
+              </div>
+              <div class="adim" role="radiogroup" aria-label="Adım (mm)">
+                <label><input type="radio" name="adim" value="0.1">0,1</label>
+                <label><input type="radio" name="adim" value="1" checked>1</label>
+                <label><input type="radio" name="adim" value="10">10</label>
+                <span>mm</span>
+              </div>
+            </div>
+          </li>
+          <li><button data-is="degiyor">Kalem değiyor</button>
+            <label class="yanyana">Z ofseti <input id="zOfset" type="number" min="0" max="2" step="0.05"> mm</label></li>
+          <li><button data-is="kaldir">Kalemi kaldır</button></li>
+        </ol>
+      </fieldset>
+      <div id="kalemler" hidden>
+        <p class="not">Sırayla çiz. Kalem değişince 2–5. adımları tekrarla, kâğıdı oynatma.</p>
+        <div id="kalemListe" role="radiogroup" aria-label="Çizilecek renk"></div>
+      </div>
+      <button id="gonder" class="ana" disabled>Gönder ve çiz</button>
+      <p id="gonderNot" class="not"></p>
+      <button id="indir" class="metin">G-code indir</button>
+    </section>
+
+    <details id="ayarlar">
+      <summary>Kâğıt ve hız ayarları</summary>
+      <h3>Kâğıt</h3>
+      <label>Adı <input id="prAd" maxlength="40"></label>
+      <div class="satir"><label>Eni (mm) <input id="prEn" type="number" step="0.1"></label><label>Boyu (mm) <input id="prBoy" type="number" step="0.1"></label></div>
+      <div class="satir"><label>Sol ön köşe X <input id="prX" type="number" step="0.1"></label><label>Sol ön köşe Y <input id="prY" type="number" step="0.1"></label></div>
+      <p class="not">Yeni kâğıt için adını değiştirip kaydet. Köşe, tabladaki plotter koordinatıdır.</p>
+      <div class="dugmeler"><button id="prKaydet">Kâğıdı kaydet</button><button id="prSil" class="tehlike">Bu kâğıdı sil</button></div>
+      <h3>Hız ve kalem</h3>
+      <div class="satir"><label>Kalem havada Z (mm) <input data-ayar="z_ust" type="number" step="0.5"></label><label>Z hızı (mm/dk) <input data-ayar="hiz_z" type="number" step="50"></label></div>
+      <div class="satir"><label>Çizim hızı (mm/dk) <input data-ayar="hiz_ciz" type="number" step="100"></label><label>Boşta hız (mm/dk) <input data-ayar="hiz_gez" type="number" step="100"></label></div>
+      <button id="ayarKaydet">Hızları kaydet</button>
+    </details>
+  </aside>
+</main>
+
+<div id="bildirim" role="status" aria-live="polite"></div>
+<dialog id="acPencere"><h2>Kayıtlı çizimler</h2><ul id="liste"></ul><form method="dialog"><button>Kapat</button></form></dialog>
+<dialog id="onay"><p id="onayMetin"></p><form method="dialog"><button value="hayir">Vazgeç</button><button value="evet" class="ana" id="onayEvet"></button></form></dialog>
+<script src="{{ url_for('static', filename='uygulama.js') }}"></script>
+</body>
+</html>

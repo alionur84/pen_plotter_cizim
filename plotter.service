@@ -1,0 +1,16 @@
+# Dell 7577. Kurulum: sudo cp plotter.service /etc/systemd/system/plotter.service
+# OctoPrint anahtarı repoda değil: /home/alionur/.config/plotter.env
+[Unit]
+Description=Plotter çizim uygulaması
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=alionur
+WorkingDirectory=/home/alionur/plotter_cizim
+EnvironmentFile=/home/alionur/.config/plotter.env
+ExecStart=/home/alionur/plotter_cizim/env/bin/python app.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
