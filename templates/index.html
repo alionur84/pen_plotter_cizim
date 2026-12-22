@@ -169,6 +169,11 @@
                 <label><input type="radio" name="adim" value="10">10</label>
                 <span>mm</span>
               </div>
+              <div class="kose">
+                <p id="konum" class="not"></p>
+                <button data-kose="on">Sol ön köşe burası</button>
+                <button data-kose="arka">Sağ arka köşe burası</button>
+              </div>
             </div>
           </li>
           <li><button data-is="degiyor">Kalem değiyor</button>
@@ -191,7 +196,7 @@
       <label>Adı <input id="prAd" maxlength="40"></label>
       <div class="satir"><label>Eni (mm) <input id="prEn" type="number" step="0.1"></label><label>Boyu (mm) <input id="prBoy" type="number" step="0.1"></label></div>
       <div class="satir"><label>Sol ön köşe X <input id="prX" type="number" step="0.1"></label><label>Sol ön köşe Y <input id="prY" type="number" step="0.1"></label></div>
-      <p class="not">Yeni kâğıt için adını değiştirip kaydet. Köşe, tabladaki plotter koordinatıdır.</p>
+      <p class="not">Yeni kâğıt için adını değiştirip kaydet. Köşeleri Plotter bölümündeki yön tuşlarıyla kalemi götürüp de alabilirsin.</p>
       <div class="dugmeler"><button id="prKaydet">Kâğıdı kaydet</button><button id="prSil" class="tehlike">Bu kâğıdı sil</button></div>
       <h3>Hız ve kalem</h3>
       <div class="satir"><label>Kalem havada Z (mm) <input data-ayar="z_ust" type="number" step="0.5"></label><label>Z hızı (mm/dk) <input data-ayar="hiz_z" type="number" step="50"></label></div>

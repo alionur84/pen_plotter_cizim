@@ -66,6 +66,10 @@ def _sirala(cizgiler):
     return sonuc
 
 
+# X/Y sifirlanirken kalem kagit kiskaclarinin ustunden gecsin (mm)
+BASTA_KALK = 15
+
+
 def uret(cizgiler, ayar, ad="cizim"):
     """(gcode metni, ozet) dondurur. Kagit disina cikan cizimde AlanDisi verir."""
     x0, y0, x1, y1 = (float(ayar[k]) for k in ("x0", "y0", "x1", "y1"))
@@ -87,7 +91,7 @@ def uret(cizgiler, ayar, ad="cizim"):
     s = [f"; Pen plotter - {ad}",
          f"; Kagit: X {x0:g}-{x1:g}, Y {y0:g}-{y1:g}. Z0 = kalem kagitta.",
          "; Isitma ve Z home komutu yok.",
-         "G21", "G90", "M84 S0", f"G1 Z{ust:g} F{fz}", "G28 X Y", "G90"]
+         "G21", "G90", "M84 S0", f"G1 Z{max(ust, BASTA_KALK):g} F{fz}", "G28 X Y", "G90"]
     ciz = gez = 0.0
     konum = (0.0, 0.0)
     for yol in yollar:

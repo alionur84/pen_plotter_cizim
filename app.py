@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -32,6 +33,12 @@ KALEMLER = [("#1b1b1f", "Siyah"), ("#1f4fd1", "Mavi"), ("#4aa3e0", "Açık mavi"
             ("#dd5a9c", "Pembe"), ("#7a4b2a", "Kahverengi")]
 KOSELER = ("x0", "y0", "x1", "y1")
 ILK_PROFIL = {"x0": 39, "y0": 26.8, "x1": 199, "y1": 206.8}
+
+TABLA = 235
+
+# Kalemin son gonderilen [x, y] yeri. X/Y sifirlanmadan ya da cizimden sonra bilinmez (None).
+konum = None
+kilit = threading.Lock()
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
@@ -312,8 +319,10 @@ def ozetle():
 
 @app.post("/api/gonder")
 def gonder():
+    global konum
     metin, ozet, dosya = _uret()
     bosta_olmali()
+    konum = None
     octo("POST", "/api/files/local", timeout=60,
          files={"file": (dosya, metin.encode())}, data={"select": "true", "print": "true"})
     return jsonify(dosya=dosya, **ozet)
@@ -321,18 +330,27 @@ def gonder():
 
 @app.get("/api/durum")
 def durum():
+    global konum
     kod, d = durum_bayrak()
+    if kod != "hazir":
+        konum = None
     p = d.get("progress") or {}
     return jsonify(durum=kod, metin=d.get("state"),
                    dosya=((d.get("job") or {}).get("file") or {}).get("name"),
-                   yuzde=p.get("completion"), kalan=p.get("printTimeLeft"))
+                   yuzde=p.get("completion"), kalan=p.get("printTimeLeft"), konum=konum)
 
 
 @app.post("/api/plotter/<is_>")
 def plotter(is_):
-    d = govde()
+    with kilit:
+        return _plotter(is_, govde())
+
+
+def _plotter(is_, d):
+    global konum
     a = ayarlar()
     if is_ == "baglan":
+        konum = None
         octo("POST", "/api/connection", json={"command": "connect"})
     elif is_ == "duraklat":
         octo("POST", "/api/job", json={"command": "pause", "action": "pause"})
@@ -344,8 +362,11 @@ def plotter(is_):
         bosta_olmali()
         if is_ == "hazirla":
             komut("M84 S0", "G91", f"G1 Z10 F{a['hiz_z']:g}", "G90", "G28 X Y")
+            konum = [0, 0]
         elif is_ == "ortaya":
-            komut("G90", f"G1 X{(a['x0'] + a['x1']) / 2:.2f} Y{(a['y0'] + a['y1']) / 2:.2f} F{a['hiz_gez']:g}")
+            hedef = [round((a["x0"] + a["x1"]) / 2, 2), round((a["y0"] + a["y1"]) / 2, 2)]
+            komut("G90", f"G1 X{hedef[0]:.2f} Y{hedef[1]:.2f} F{a['hiz_gez']:g}")
+            konum = hedef
         elif is_ == "degiyor":
             komut(f"G92 Z{a['z_ofset']:g}")
         elif is_ == "kaldir":
@@ -355,10 +376,19 @@ def plotter(is_):
             if eksen not in ("x", "y", "z") or not 0 < abs(mm) <= 50:
                 raise Hata("Geçersiz hareket.")
             hiz = a["hiz_z"] if eksen == "z" else a["hiz_gez"]
-            komut("G91", f"G1 {eksen.upper()}{mm:g} F{hiz:g}", "G90")
+            if eksen == "z" or konum is None:
+                komut("G91", f"G1 {eksen.upper()}{mm:g} F{hiz:g}", "G90")
+            else:
+                # Mutlak hareket: ekrandaki konum plotter'inkiyle ayni kalir
+                hedef, i = list(konum), "xy".index(eksen)
+                hedef[i] = round(min(max(hedef[i] + mm, 0), TABLA), 2)
+                if hedef == konum:
+                    raise Hata("Tablanın sınırına geldin.")
+                komut("G90", f"G1 X{hedef[0]:.2f} Y{hedef[1]:.2f} F{hiz:g}")
+                konum = hedef
         else:
             raise Hata("Bilinmeyen komut.", 404)
-    return jsonify(tamam=True)
+    return jsonify(tamam=True, konum=konum)
 
 
 if __name__ == "__main__":

@@ -907,10 +907,27 @@ async function durumBak() {
   $("#isDugme").hidden = $("#ilerleme").hidden = !calisiyor;
   $("#duraklat").hidden = d.durum !== "ciziyor"; $("#devam").hidden = d.durum !== "duraklatildi"; $("#iptal").hidden = d.durum === "bitiyor";
   if (calisiyor) { $("#cubuk").value = d.yuzde || 0; $("#ilerlemeMetin").textContent = `${d.dosya || ""} · %${Math.round(d.yuzde || 0)}` + (d.kalan ? ` · yaklaşık ${Math.max(1, Math.round(d.kalan / 60))} dk kaldı` : ""); }
-  dugmeler();
+  konumYaz(d.konum); dugmeler();
 }
-const plotter = (is_, ek = {}) => api("/api/plotter/" + is_, { json: ek });
-async function ayarYaz(yeni) { ayar = await apiJson("/api/ayarlar", { json: yeni }); ayarGoster(); }
+/* Kalemin X/Y yeri; sıfırlanmadan bilinmez. Kâğıt köşeleri buradan alınır. */
+let konum = null, arkaKose = null;
+function konumYaz(k) {
+  konum = k || null; document.querySelectorAll("[data-kose]").forEach((b) => (b.disabled = !konum));
+  $("#konum").textContent = konum ? `Kalem: X ${String(konum[0]).replace(".", ",")} · Y ${String(konum[1]).replace(".", ",")}` : "Kalemin yeri bilinmiyor, önce Hazırla'ya bas.";
+}
+document.querySelectorAll("[data-kose]").forEach((b) => (b.onclick = dene(async () => {
+  const on = b.dataset.kose === "on";
+  if (on) { $("#prX").value = konum[0]; $("#prY").value = konum[1]; } else arkaKose = konum;
+  $("#ayarlar").open = true;
+  if (arkaKose) {
+    const en = yuv(arkaKose[0] - $("#prX").value, 2), boy = yuv(arkaKose[1] - $("#prY").value, 2);
+    if (en < 10 || boy < 10) { arkaKose = null; throw new Error("Sağ arka köşe, sol ön köşenin sağında ve arkasında olmalı. Sağ arka köşeyi yeniden al."); }
+    $("#prEn").value = en; $("#prBoy").value = boy;
+  }
+  bildir(on ? "Sol ön köşe alındı." : "Sağ arka köşe alındı. Adını yazıp Kâğıdı kaydet'e bas.");
+})));
+const plotter = async (is_, ek = {}) => konumYaz((await apiJson("/api/plotter/" + is_, { json: ek })).konum);
+async function ayarYaz(yeni) { ayar = await apiJson("/api/ayarlar", { json: yeni }); ayarGoster(false); }
 document.querySelectorAll("[data-is]").forEach((b) => (b.onclick = dene(async () => {
   if (b.dataset.is === "degiyor") { const v = parseFloat($("#zOfset").value); if (!Number.isFinite(v)) throw new Error("Z ofsetine bir sayı yaz."); await ayarYaz({ z_ofset: v }); }
   await plotter(b.dataset.is); bildir("Gönderildi.");
@@ -933,10 +950,10 @@ $("#indir").onclick = dene(async () => {
 });
 
 /* ---------- ayarlar ---------- */
-function ayarGoster() {
+function ayarGoster(kagitDa = true) {
   document.querySelectorAll("[data-ayar]").forEach((e) => (e.value = ayar[e.dataset.ayar])); $("#zOfset").value = ayar.z_ofset;
   $("#profil").replaceChildren(...Object.keys(ayar.profiller).map((a) => new Option(a, a, false, a === ayar.profil)));
-  $("#prAd").value = ayar.profil; $("#prEn").value = yuv(kagitEn(), 2); $("#prBoy").value = yuv(kagitBoy(), 2); $("#prX").value = ayar.x0; $("#prY").value = ayar.y0;
+  if (kagitDa) { arkaKose = null; $("#prAd").value = ayar.profil; $("#prEn").value = yuv(kagitEn(), 2); $("#prBoy").value = yuv(kagitBoy(), 2); $("#prX").value = ayar.x0; $("#prY").value = ayar.y0; }
   $("#prSil").disabled = Object.keys(ayar.profiller).length < 2;
   $("#kagitBilgi").textContent = `${String(yuv(kagitEn())).replace(".", ",")} × ${String(yuv(kagitBoy())).replace(".", ",")} mm · kareler 10 mm · alt kenar plotter'ın önü`;
 }

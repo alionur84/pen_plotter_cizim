@@ -67,6 +67,7 @@ li button{color:var(--murekkep);margin-right:8px}
 .yon button{padding:6px 0}
 .yon :nth-child(1){grid-area:u}.yon :nth-child(2){grid-area:l}.yon :nth-child(3){grid-area:r}.yon :nth-child(4){grid-area:d}
 .zyon{display:grid;gap:5px}
+.kose{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}.kose .not{flex-basis:100%;margin:0}
 .adim{display:flex;gap:12px;align-items:center;flex-basis:100%}
 .adim label{display:flex;align-items:center;gap:4px;margin:0}.adim input{width:auto;margin:0}
 #gonder,#baglan{width:100%;padding:10px}
