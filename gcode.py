@@ -70,8 +70,9 @@ def _sirala(cizgiler):
 BASTA_KALK = 15
 
 
-def uret(cizgiler, ayar, ad="cizim"):
-    """(gcode metni, ozet) dondurur. Kagit disina cikan cizimde AlanDisi verir."""
+def uret(cizgiler, ayar, ad="cizim", sirala=True):
+    """(gcode metni, ozet) dondurur. Kagit disina cikan cizimde AlanDisi verir.
+    sirala=False: cizgiler verildigi sirayla cizilir (Yap Ay mektup, yaziyi soldan saga yazdirir)."""
     x0, y0, x1, y1 = (float(ayar[k]) for k in ("x0", "y0", "x1", "y1"))
     en, boy = x1 - x0, y1 - y0
     cizgiler = _temizle(cizgiler)
@@ -82,7 +83,7 @@ def uret(cizgiler, ayar, ad="cizim"):
         for x, y in c:
             if x < -pay or y < -pay or x > en + pay or y > boy + pay:
                 raise AlanDisi("Çizimin bir kısmı kâğıdın dışında. Taşan yerleri içeri al ya da küçült.")
-    yollar = _sirala(cizgiler)
+    yollar = _sirala(cizgiler) if sirala else cizgiler
 
     ust, fz = float(ayar["z_ust"]), int(ayar["hiz_z"])
     fc, fg = int(ayar["hiz_ciz"]), int(ayar["hiz_gez"])

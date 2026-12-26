@@ -301,7 +301,7 @@ def cizim_sil(kimlik):
 def _uret():
     d = govde()
     ad = str(d.get("ad") or "cizim").strip()[:60] or "cizim"
-    metin, ozet = gcode.uret(d.get("cizgiler") or [], ayarlar(), ad)
+    metin, ozet = gcode.uret(d.get("cizgiler") or [], ayarlar(), ad, d.get("sirala") is not False)
     sade = ad.translate(str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU"))
     dosya = (re.sub(r"[^A-Za-z0-9]+", "_", sade).strip("_") or "cizim") + ".gcode"
     return metin, ozet, dosya
